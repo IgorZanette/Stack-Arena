@@ -1,7 +1,7 @@
 # Stack-Arena: plano do projeto
 
 > Plano de trabalho de Igor Zanette e Marco Antônio Santolin para o v2 do benchmark de APIs.
-> Documento interno: revisem a seção 3 antes de publicar este arquivo no repositório.
+> A metodologia completa e as limitações estão em [docs/metodologia.md](docs/metodologia.md).
 
 **Descrição do repositório:** Mesma API, mesmas regras, mesmos recursos: benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python, medindo p95/p99, goodput e capacidade sob SLO.
 
@@ -30,15 +30,15 @@ A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos rec
 
 ## 3. O que os comentários do v1 pediram
 
-| Quem comentou | O que pediu | Como entra no v2 |
-|---|---|---|
-| Erikson Souza | goodput, p95/p99, conexões ativas no banco, pool fixo, comportamento na saturação | Métricas principais + cenário de saturação (S8) |
-| Leandro Ramos | Mesma topologia e mesmo limite de conexões | Regras de equidade (seção 7), sem gateway no teste principal |
-| Guionardo Furlan | Pool de conexões no Go | Pool fixo em todas + experimento variando o pool |
-| Bruno P. | Várias rodadas e boxplot | 5 repetições, mediana e boxplot |
-| Alexandre Fernandes | Fastify ou Hono no lugar do Express | Node com Fastify + experimento Express × Fastify × Hono |
-| Gabriel Lacerda, Francisco João Pedro | Rust e Bun | Os dois entram; Zig também (o Bun é escrito em Zig) |
-| Ricardo Fahham | Case real de Python para Go | Métrica "quantas instâncias para atender 10 mil req/s" |
+| O que pediram | Como entra no v2 |
+|---|---|
+| Goodput, p95/p99, conexões ativas no banco, pool fixo, comportamento na saturação | Métricas principais + cenário de saturação (S8) |
+| Mesma topologia e mesmo limite de conexões | Regras de equidade (seção 7), sem gateway no teste principal |
+| Pool de conexões no Go | Pool fixo em todas + experimento variando o pool |
+| Várias rodadas e boxplot | 3 buscas da capacidade e 5 rodadas, com mediana e boxplot |
+| Fastify ou Hono no lugar do Express | Node com Fastify + experimento Express × Fastify × Hono |
+| Rust e Bun | Os dois entram; Zig também (o Bun é escrito em Zig) |
+| Case real de Python para Go | Métrica "quantas instâncias para atender 10 mil req/s" |
 
 ## 4. Lições do v1 (não repetir)
 

@@ -112,7 +112,8 @@ O código das stacks fica congelado durante as rodadas.
 ## 1.5 Publicação
 
 **Igor**
-- [ ] Relatório: metodologia, resultados e limitações
+- [x] Metodologia e limitações, em [docs/metodologia.md](docs/metodologia.md)
+- [ ] Relatório com os resultados
 - [ ] README principal em português e inglês
 - [ ] Conferir os números do site e do post
 

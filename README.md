@@ -69,7 +69,7 @@ make api-testar       # contrato, concorrência e consistência
 make ensaio           # confere a esteira de medição, com carga baixa
 ```
 
-O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md), os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
+O contrato da API está em [spec/](spec/README.md), a metodologia e as limitações em [docs/metodologia.md](docs/metodologia.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md), os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
 
 ## Estrutura prevista
 
