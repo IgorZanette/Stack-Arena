@@ -2,13 +2,13 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento.** A especificação, o banco de dados, as APIs em Go, Rust, Node e Bun e a esteira de medição estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
+> **Status: em desenvolvimento, ainda sem resultados.** As APIs em Go, Rust, Node.js e Bun e a esteira de medição estão prontas. Falta a medição oficial, em Linux nativo. Java, Python e Zig entram nas próximas entregas.
 
 ## A pergunta
 
-Com os mesmos recursos, qual stack entrega mais dentro de um SLO, e quanto isso custa?
+Com os mesmos recursos, qual stack atende mais requisições sem perder qualidade, e quanto cada uma custa em relação às outras?
 
-O resultado principal será a **capacidade sob SLO**: a maior vazão sustentada com p99 abaixo de 100 ms e menos de 0,1% de erro. Vazão com erro alto não conta como vitória. Os resultados também serão separados por tipo de carga, em vez de um ranking único.
+O resultado principal será a **capacidade sob SLO**: a maior vazão que a stack sustenta com 99% das respostas abaixo de 100 ms (p99) e menos de 0,1% de erros. Vazão alta com muitos erros não conta como vitória. Os resultados serão separados por tipo de carga, sem um ranking único.
 
 ## Arquitetura
 
@@ -16,21 +16,21 @@ O resultado principal será a **capacidade sob SLO**: a maior vazão sustentada 
 
 Tudo roda na mesma máquina, com Linux nativo e núcleos de CPU exclusivos para cada componente. O diagrama mostra a versão completa: a primeira entrega usa quatro das sete stacks e não inclui o LLM falso, um servidor que imita o ritmo de resposta de uma IA.
 
-O runner sobe uma stack por vez, restaura o banco, aquece a API, executa os cenários e guarda os dados brutos.
+O runner mede uma stack por vez: restaura o banco, sobe e aquece a API, aplica a carga e guarda os dados brutos. As stacks se alternam a cada repetição.
 
 ## Stacks
 
-| Stack | Implementação planejada | Entrega |
-|---|---|---|
-| Go | `net/http` + pgx | **1** |
-| Rust | Axum + SQLx | **1** |
-| Java | Spring Boot com virtual threads + HikariCP | 2 |
-| Node.js | Fastify + `pg` | **1** |
-| Bun | Hono + `Bun.sql` | **1** |
-| Python | FastAPI + asyncpg | 2 |
-| Zig | http.zig + pg.zig | 5 |
+| Stack | Implementação | Entrega | Situação |
+|---|---|---|---|
+| Go | `net/http` + pgx | **1** | Pronta |
+| Rust | Axum + SQLx | **1** | Pronta |
+| Java | Spring Boot com virtual threads + HikariCP | 2 | Planejada |
+| Node.js | Fastify + `pg` | **1** | Pronta |
+| Bun | Hono + `Bun.sql` | **1** | Pronta |
+| Python | FastAPI + asyncpg | 2 | Planejada |
+| Zig | http.zig + pg.zig | 5 | Planejada |
 
-O Go é o primeiro a ser implementado, como referência para validar a medição.
+O Go é a referência: a medição é validada com ele antes de rodar com as outras.
 
 ## Cenários
 
@@ -38,7 +38,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 | # | Cenário | O que mede | Entrega |
 |---|---|---|---|
-| S1 | Overhead | Servidor HTTP e serialização | **1** |
+| S1 | Overhead | CPU gasta por requisição numa resposta fixa, sem banco | **1** |
 | S2 | Leitura | Extrato de conta no banco de dados | **1** |
 | S3 | Escrita concorrente | Transações simultâneas, com checagem de saldo | 3 |
 | S4 | CPU | Login com bcrypt | 3 |
@@ -59,7 +59,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 ## Como rodar
 
-Por enquanto, dá para subir e testar as APIs em Go, Rust, Node e Bun. É preciso ter o Docker e o `make`; no Windows, também o Git:
+Dá para subir e testar as APIs em Go, Rust, Node.js e Bun. É preciso ter Docker e `make`, além do Git no Windows. O `make ensaio` também usa Python 3.
 
 ```bash
 make                  # lista todos os comandos
@@ -67,28 +67,40 @@ make banco-restaurar  # cria o banco ou volta ao estado inicial
 make api-subir        # sobe a API em http://localhost:8080 (Go por padrão; para outra, STACK=rust)
 make api-testar       # contrato, concorrência e consistência
 make ensaio           # confere a esteira de medição, com carga baixa
+make editor-preparar  # instala os tipos de Node e Bun para o editor (usa o npm)
 ```
 
-O contrato da API está em [spec/](spec/README.md), a metodologia e as limitações em [docs/metodologia.md](docs/metodologia.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md), os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
+Esses comandos não medem desempenho. A medição oficial, `make medir`, só roda em Linux nativo.
 
-## Estrutura prevista
+## Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [Metodologia](docs/metodologia.md) | Como a medição funciona e quais são as limitações |
+| [Equidade](docs/equidade.md) | Condições iguais para todas as stacks e versões usadas |
+| [Decisões](docs/decisoes.md) | O motivo de cada escolha técnica |
+| [Especificação](spec/README.md) | Contrato da API, SQL de referência e erros |
+| [Testes de contrato](contract-tests/README.md) | O que é testado e como incluir uma stack |
+| [Medição](runner/README.md) | Comandos e formato dos resultados |
+
+## Estrutura
 
 ```
 stack-arena/
 ├─ spec/            # OpenAPI, regras e seed do banco
 ├─ impls/           # uma pasta por stack
 ├─ contract-tests/  # testes que toda implementação precisa passar
-├─ load/            # scripts k6 por cenário
-├─ infra/           # compose, Postgres, LLM falso, Prometheus e Grafana
-├─ runner/          # orquestra as rodadas e coleta os resultados
-├─ results/         # dados brutos e metadados
-├─ report/          # gráficos e site
-└─ docs/            # metodologia, decisões e limitações
+├─ load/            # carga do k6
+├─ infra/           # compose, Postgres, Prometheus e Grafana
+├─ runner/          # orquestra a medição e coleta os resultados
+└─ docs/            # metodologia, decisões e regras de equidade
 ```
+
+Duas pastas ainda serão criadas: `results/`, com os dados brutos da medição, e `report/`, com os gráficos e o site.
 
 ## Roteiro
 
-Cada entrega termina com resultados publicados antes de a próxima começar.
+Cada entrega termina com os resultados publicados. Uma medição nova só começa depois disso.
 
 - [ ] **Entrega 1, versão reduzida:** Go, Rust, Node.js e Bun em S1, S2 e S5
 - [ ] **Entrega 2, stacks de mercado:** Python e Java
