@@ -14,6 +14,9 @@ endif
 
 .DEFAULT_GOAL := ajuda
 
+# Stack usada pelos comandos da seção APIs: make api-testar STACK=rust
+STACK ?= go
+
 COMPOSE := docker compose -f infra/compose.yaml
 REDOCLY := npx -y @redocly/cli@2.91.0
 
@@ -24,7 +27,7 @@ ajuda: ## mostra esta lista
 	@LC_ALL=C awk 'BEGIN {FS = ":.*## "} /^##@ / {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-20s %s\n", $$1, $$2}' Makefile
 
 .PHONY: verificar
-verificar: spec-validar banco-restaurar banco-consistencia ## roda tudo o que o CI roda
+verificar: spec-validar api-testar ## roda tudo o que o CI roda
 
 ##@ Especificação
 
@@ -50,12 +53,26 @@ banco-consistencia: ## confere saldos e limites
 banco-psql: ## abre o psql no banco "arena"
 	@$(COMPOSE) exec postgres psql -U arena arena
 
+##@ APIs (STACK=go por padrão)
+
+.PHONY: api-subir
+api-subir: ## constrói e sobe a API em http://localhost:8080
+	$(COMPOSE) up -d --build api-$(STACK)
+
+.PHONY: api-logs
+api-logs: ## acompanha os logs da API
+	$(COMPOSE) logs -f api-$(STACK)
+
+.PHONY: api-testar
+api-testar: ## contrato, concorrência e consistência, com o banco restaurado
+	@$(SHELL) contract-tests/testar.sh $(STACK)
+
 ##@ Ambiente
 
 .PHONY: parar
 parar: ## para os containers e mantém os dados
-	$(COMPOSE) stop
+	$(COMPOSE) --profile "*" stop
 
 .PHONY: limpar
 limpar: ## remove os containers e apaga os dados do banco
-	$(COMPOSE) down --volumes
+	$(COMPOSE) --profile "*" down --volumes

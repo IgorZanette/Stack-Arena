@@ -65,7 +65,7 @@ O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, 
 
 **Marco**
 - [ ] Compose com `cpuset`, limites de recursos e Postgres fixo
-- [ ] Testes de contrato em Hurl, rodando no CI
+- [x] Testes de contrato em Hurl, rodando no CI
 - [ ] Prometheus, Grafana, cAdvisor e postgres_exporter
 
 **Pronto quando:** um único comando rodar S1, S2 e S5 no Go, 5 vezes, com resultados próximos entre si e `dropped_iterations` zerado a 90% da capacidade.
@@ -73,12 +73,12 @@ O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, 
 ## 1.3 APIs
 
 **Igor**
-- [ ] Go: base do projeto, `/health` e extrato
+- [x] Go: base do projeto, `/health` e extrato
 - [ ] Rust, com Axum e SQLx
 - [ ] Revisar Node e Bun
 
 **Marco**
-- [ ] Go: transações e login
+- [x] Go: transações e login
 - [ ] Node, com Fastify e `pg`
 - [ ] Bun, com Hono e `Bun.sql`
 - [ ] Revisar Rust

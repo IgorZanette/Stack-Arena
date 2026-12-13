@@ -205,4 +205,4 @@ components:
       properties:
         erro:
           type: string
-          enum: [requisicao_invalida, conta_nao_encontrada, limite_excedido, credenciais_invalidas]
+          enum: [requisicao_invalida, conta_nao_encontrada, limite_excedido, credenciais_invalidas, erro_interno]

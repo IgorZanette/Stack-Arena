@@ -1,6 +1,22 @@
 # Ambiente base. cpuset, limites de recursos e observabilidade entram na etapa 1.2.
 name: stack-arena
 
+# Comum a todas as APIs. Cada stack tem o próprio profile e roda sozinha; para
+# quem chama, todas atendem em http://api:8080.
+x-api: &api
+  environment:
+    PORT: "8080"
+    DATABASE_URL: postgres://arena:arena@postgres:5432/arena
+    DB_POOL_SIZE: "20"
+  ports:
+    - "127.0.0.1:8080:8080"
+  networks:
+    default:
+      aliases: [api]
+  depends_on:
+    postgres:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:18.7
@@ -20,6 +36,27 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  api-go:
+    <<: *api
+    profiles: [go]
+    build: ../impls/go
+
+  # Testes, iguais para todas as stacks.
+  contrato:
+    profiles: [testes]
+    image: ghcr.io/orange-opensource/hurl:8.1.0
+    volumes:
+      - ../contract-tests:/testes:ro
+    working_dir: /testes
+    command: [--test, --variable, "api=http://api:8080", "."]
+
+  concorrencia:
+    profiles: [testes]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ../contract-tests:/testes:ro
+    command: [run, --quiet, /testes/concorrencia.js]
 
 volumes:
   postgres:

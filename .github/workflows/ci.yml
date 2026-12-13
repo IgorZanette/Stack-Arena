@@ -19,11 +19,14 @@ jobs:
       - name: Validar o OpenAPI
         run: make spec-validar
 
-  banco:
+  api:
+    name: api (${{ matrix.stack }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [go]
     steps:
       - uses: actions/checkout@v7
-      - name: Criar o seed e restaurar do zero
-        run: make banco-restaurar
-      - name: Conferir a consistência
-        run: make banco-consistencia
+      - name: Contrato, concorrência e consistência
+        run: make api-testar STACK=${{ matrix.stack }}

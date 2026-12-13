@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento.** A especificação e o banco de dados estão prontos; ainda não há APIs nem resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
+> **Status: em desenvolvimento.** A especificação, o banco de dados e a API em Go estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
 
 ## A pergunta
 
@@ -59,11 +59,13 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 ## Como rodar
 
-Por enquanto, dá para subir o banco com os dados do benchmark. É preciso ter o Docker e o `make`; no Windows, também o Git:
+Por enquanto, dá para subir e testar a API em Go. É preciso ter o Docker e o `make`; no Windows, também o Git:
 
 ```bash
 make                  # lista todos os comandos
 make banco-restaurar  # cria o banco ou volta ao estado inicial
+make api-subir        # sobe a API em http://localhost:8080
+make api-testar       # contrato, concorrência e consistência
 ```
 
 O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) e os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md).

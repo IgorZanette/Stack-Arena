@@ -81,5 +81,6 @@ O corpo é sempre `{"erro": "<código>"}`.
 | 401 | `credenciais_invalidas` | E-mail inexistente ou senha errada |
 | 404 | `conta_nao_encontrada` | Conta que não existe |
 | 422 | `limite_excedido` | Débito que passaria do limite |
+| 500 | `erro_interno` | Falha inesperada. Conta como erro na medição |
 
-A validação vem antes do banco: uma requisição inválida para uma conta inexistente recebe 400. Campos desconhecidos no corpo são ignorados. O tamanho de `descricao` é contado em caracteres Unicode, não em bytes.
+A validação vem antes do banco: uma requisição inválida para uma conta inexistente recebe 400. Campos desconhecidos no corpo são ignorados. O tamanho de `descricao` é contado em caracteres Unicode, não em bytes. Textos com o caractere nulo (`\u0000`) recebem 400, porque o Postgres não os armazena.

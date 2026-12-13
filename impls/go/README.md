@@ -1,0 +1,26 @@
+# Go
+
+`net/http` com pgx, sem framework e sem ORM. As versões estão em [go.mod](go.mod) e no [Dockerfile](Dockerfile).
+
+```bash
+make api-subir STACK=go   # http://localhost:8080
+make api-testar STACK=go
+```
+
+| Arquivo | Conteúdo |
+|---|---|
+| `main.go` | Configuração, pool e encerramento |
+| `api.go` | Rotas, leitura do corpo e respostas |
+| `banco.go` | SQL de referência e transação |
+| `modelos.go` | Formatos do JSON e validação |
+
+## Escolhas
+
+- **Um processo só.** O runtime distribui as requisições entre os núcleos. Desde o Go 1.25, ele também respeita o limite de CPU do container.
+- **Pool fixo.** `MinConns` é igual a `MaxConns`, então as 20 conexões abrem na partida, e não durante a medição.
+- **Prepared statements** são automáticos no pgx, um conjunto por conexão.
+- **O bcrypt roda sem segurar conexão.** Ela volta ao pool antes da verificação da senha.
+
+## O que mudou em relação ao v1
+
+Saíram o Gin em modo debug, o GORM com log de SQL e o pool sem limite, provável causa dos 41% de erros.
