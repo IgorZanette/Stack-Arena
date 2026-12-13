@@ -82,7 +82,7 @@ Cada entrega termina com resultados publicados antes de a próxima começar.
 - [ ] **Entrega 4, streaming de IA:** conexões longas
 - [ ] **Entrega 5, Zig e experimentos:** Zig e comparação de frameworks no Node.js
 
-As tarefas e os prazos estão no [plano de ação](PLANO-DE-ACAO.md).
+As tarefas estão no [plano de ação](PLANO-DE-ACAO.md).
 
 ## Autores
 

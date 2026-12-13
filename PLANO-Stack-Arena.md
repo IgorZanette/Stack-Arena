@@ -52,7 +52,7 @@ A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos rec
 
 ## 5. Stacks
 
-Regra: **uma implementação idiomática, de produção, por stack** no ranking principal. Variações vão para os experimentos bônus. Fixem a versão estável mais recente de cada uma na semana 1 e registrem no repositório.
+Regra: **uma implementação idiomática, de produção, por stack** no ranking principal. Variações vão para os experimentos bônus. Fixem a versão estável mais recente de cada uma antes de implementar e registrem no repositório.
 
 | Stack | Implementação | Por que entra | Entrega |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 9. **Carga em modelo aberto:** taxa de chegada constante no k6. Com número fixo de threads, o gerador espera cada resposta antes de mandar a próxima e esconde a latência real na saturação (*coordinated omission*).
 10. **Uma máquina, núcleos separados:** tudo roda no mesmo PC, mas cada parte fica presa a núcleos exclusivos (`cpuset`), sem dividir CPU com as outras. Detalhes na seção 8.1.
 11. **5 repetições por cenário:** publicar mediana, dispersão e os dados brutos.
-12. **Revisão cruzada e comunidade:** um revisa a implementação do outro. Antes das rodadas da Entrega 1, o repositório fica aberto por uma semana para PRs de quem domina cada stack.
+12. **Revisão cruzada e comunidade:** um revisa a implementação do outro antes das rodadas finais. Depois da publicação, PRs de quem domina cada stack são bem-vindos e entram na medição seguinte.
 
 ## 8. Medição e ferramentas
 
@@ -172,34 +172,34 @@ stack-arena/
 
 O projeto sai em partes. Cada entrega termina publicada, com resultados, site e post, e a seguinte só começa depois disso.
 
-| Entrega | Stacks | Cenários | Esforço de cada um |
-|---|---|---|---|
-| **1. Versão reduzida** | Go, Rust, Node e Bun | S1, S2 e S5 | 70 h, em 7 semanas |
-| 2. Stacks de mercado | + Python e Java | S1, S2 e S5 | 15 h |
-| 3. Limites | as seis | + S3, S4, S7 e S8 | 15 h |
-| 4. Streaming de IA | as seis | + S6 | 15 h |
-| 5. Zig e experimentos | + Zig | os que o driver permitir | 15 h |
+| Entrega | Stacks | Cenários |
+|---|---|---|
+| **1. Versão reduzida** | Go, Rust, Node e Bun | S1, S2 e S5 |
+| 2. Stacks de mercado | + Python e Java | S1, S2 e S5 |
+| 3. Limites | as seis | + S3, S4, S7 e S8 |
+| 4. Streaming de IA | as seis | + S6 |
+| 5. Zig e experimentos | + Zig | os que o driver permitir |
 
-- **A Entrega 1 já é um projeto completo.** Ela custa mais porque inclui a esteira de medição, que as outras reaproveitam.
-- **Medição primeiro:** o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes de escrever as outras APIs.
+- **A Entrega 1 já é um projeto completo.** Ela é a maior porque inclui a esteira de medição, que as outras reaproveitam.
+- **Medição primeiro:** o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes das rodadas finais. As outras APIs podem ser escritas em paralelo.
 - **Comparação justa entre entregas:** as stacks que aparecem no mesmo gráfico são medidas de novo juntas, com as mesmas versões.
 
-**Divisão:**
+**Divisão sugerida** (qualquer um pode pegar qualquer tarefa):
 
 - **Igor:** Rust, Python, Zig + runner e k6.
 - **Marco:** Node, Bun, Java + compose, observabilidade e site.
 - **Go:** em dupla, por ser a referência.
 
-Tarefas, horas e prazos estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
+Não há prazos nem reuniões: cada um avança no próprio ritmo. As tarefas estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
 
 ## 11. Série no LinkedIn
 
+**Só postamos o que já está pronto.** Nada de anúncio, enquete ou promessa do que vem depois. Cada post sai com os resultados no ar e o link do repositório.
+
 | Entrega | Post | Gancho | Quem publica |
 |---|---|---|---|
-| 1 | Anúncio + metodologia | "Vocês desenharam o v2" (tabela da seção 3) + enquete | Igor |
-| 1 | O que o v1 errou | O Node "lento" era o bcrypt preso às 4 threads do libuv; Go sem limite de pool; Python sem hash | Marco |
-| 1 | Convite à revisão | "O código está aberto: achem os erros antes da rodada final" | Igor |
 | 1 | **Resultado da versão reduzida** | Go × Rust × Node × Bun: capacidade sob SLO e custo + site | Marco |
+| 1 | O que o v1 errou e como o v2 corrigiu | O Node "lento" era o bcrypt preso às 4 threads do libuv; Go sem limite de pool; Python sem hash. Inclui o que os comentários pediram (seção 3) | Igor |
 | 2 | Python e Java | Vale trocar Python ou Java por Go? | Igor |
 | 3 | Saturação (S8) | Quem cai com elegância | Igor |
 | 3 | Partida e memória (S7) | O que muda no serverless | Marco |
@@ -209,8 +209,8 @@ Tarefas, horas e prazos estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
 
 - **Quem não publica** comenta e compartilha com texto próprio, não só repost.
 - **Formato:** carrossel em PDF no tamanho 1080×1350, com o link do repositório no primeiro comentário.
-- **Fechamento:** terminar cada post com uma pergunta (ex.: "qual stack entra na próxima entrega?").
-- **Evento:** conferir o calendário da ERAD/RS (Escola Regional de Alto Desempenho) para submeter um artigo.
+- **Fechamento:** terminar cada post com uma pergunta sobre o resultado (ex.: "esse resultado bate com o que você vê em produção?").
+- **Evento:** com resultados em mãos, conferir o calendário da ERAD/RS (Escola Regional de Alto Desempenho) para submeter um artigo.
 
 ## 12. Riscos
 
@@ -221,10 +221,16 @@ Tarefas, horas e prazos estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
 - **k6 como gargalo:** com tudo na mesma máquina, o k6 tem só 3 núcleos. Se `dropped_iterations` aparecer ou a CPU do k6 passar de ~80%, mover mais um núcleo P para ele (e tirar do LLM falso, que só é usado no S6).
 - **Memória da JVM:** ajustar `-XX:MaxRAMPercentage` para caber no limite do container.
 
-## 13. Decisões em aberto
+## 13. Decisões adotadas
 
-- [ ] **Domínio:** banco fictício (recomendado) ou CRUD de usuários do v1.
-- [ ] **Entrega 1:** confirmar Go, Rust, Node e Bun em S1, S2 e S5.
-- [ ] **SLO:** p99 abaixo de 100 ms com menos de 0,1% de erro como ponto de partida.
-- [ ] **Hardware:** Linux nativo (dual boot ou pendrive) no PC do teste, com o mapa de núcleos definido.
-- [ ] **Ritmo:** horas por semana de cada um.
+Valem como ponto de partida, para ninguém ficar parado esperando. Quem quiser mudar alguma avisa o outro e atualiza este arquivo.
+
+| Decisão | Escolha |
+|---|---|
+| Domínio | Banco digital fictício |
+| Stacks da Entrega 1 | Go, Rust, Node e Bun |
+| Cenários da Entrega 1 | S1, S2 e S5 |
+| SLO | p99 abaixo de 100 ms e menos de 0,1% de erro |
+| Hardware | i7-14700KF com Linux nativo (dual boot ou pendrive) |
+
+Se a vaga que vocês buscam pede Java ou Python, vale trocar o Bun por uma delas já na Entrega 1. O Java dá mais trabalho que o Bun.
