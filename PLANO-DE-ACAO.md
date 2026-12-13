@@ -79,7 +79,7 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 
 **Marco**
 - [x] Go: transações e login
-- [ ] Node, com Fastify e `pg`
+- [x] Node, com Fastify e `pg`
 - [ ] Bun, com Hono e `Bun.sql`
 - [ ] Revisar Rust
 

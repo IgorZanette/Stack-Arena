@@ -47,6 +47,11 @@ services:
     profiles: [rust]
     build: ../impls/rust
 
+  api-node:
+    <<: *api
+    profiles: [node]
+    build: ../impls/node
+
   # Testes, iguais para todas as stacks.
   contrato:
     profiles: [testes]

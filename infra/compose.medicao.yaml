@@ -12,6 +12,7 @@ x-observabilidade: &observabilidade
 services:
   api-go: *medicao
   api-rust: *medicao
+  api-node: *medicao
 
   postgres:
     cpuset: ${CPUS_POSTGRES}
