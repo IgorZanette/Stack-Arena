@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento.** A especificação, o banco de dados, as APIs em Go, Rust e Node e a esteira de medição estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
+> **Status: em desenvolvimento.** A especificação, o banco de dados, as APIs em Go, Rust, Node e Bun e a esteira de medição estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
 
 ## A pergunta
 
@@ -59,7 +59,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 ## Como rodar
 
-Por enquanto, dá para subir e testar as APIs em Go, Rust e Node. É preciso ter o Docker e o `make`; no Windows, também o Git:
+Por enquanto, dá para subir e testar as APIs em Go, Rust, Node e Bun. É preciso ter o Docker e o `make`; no Windows, também o Git:
 
 ```bash
 make                  # lista todos os comandos

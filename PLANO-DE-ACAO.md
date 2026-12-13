@@ -80,7 +80,7 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 **Marco**
 - [x] Go: transações e login
 - [x] Node, com Fastify e `pg`
-- [ ] Bun, com Hono e `Bun.sql`
+- [x] Bun, com Hono e `Bun.sql`
 - [ ] Revisar Rust
 
 **Pronto quando:** as quatro stacks passarem no contrato, na consistência e na revisão.
@@ -92,7 +92,7 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 O código das stacks fica congelado durante as rodadas.
 
 **Igor**
-- [ ] `make ensaio` com as quatro stacks
+- [x] `make ensaio` com as quatro stacks
 - [ ] Validar a medição no Linux só com o Go: 5 rodadas próximas entre si e sem perdas a 90% da capacidade
 - [ ] Executar as rodadas e refazer as inválidas
 - [ ] Analisar o S5

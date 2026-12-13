@@ -52,6 +52,11 @@ services:
     profiles: [node]
     build: ../impls/node
 
+  api-bun:
+    <<: *api
+    profiles: [bun]
+    build: ../impls/bun
+
   # Testes, iguais para todas as stacks.
   contrato:
     profiles: [testes]
