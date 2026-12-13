@@ -36,7 +36,7 @@ O projeto é feito em dupla, no tempo livre: sem prazos, sem horas e sem reuniõ
 As etapas indicam uma ordem natural, não uma fila. Só duas dependências são reais:
 
 - **As APIs dependem da spec e do schema.** Por isso, comecem por eles.
-- **As rodadas finais dependem da medição validada com o Go.** As outras stacks podem ser escritas antes disso.
+- **As rodadas finais dependem do Linux nativo e da medição validada com o Go.** As outras stacks podem ser escritas antes disso.
 
 O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, na Entrega 3, mas as quatro stacks já o implementam para cumprir o contrato completo.
 
@@ -55,20 +55,20 @@ O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, 
 
 ## 1.2 Medição
 
-**Antes de começar:** definir os núcleos da API, em [docs/decisoes.md](docs/decisoes.md).
+Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no fim, no Linux. Os comandos estão em [runner/README.md](runner/README.md).
 
 **Igor**
-- [ ] Scripts k6 de S1, S2 e S5, em modelo aberto
-- [ ] Runner: subir, restaurar, aquecer, medir, coletar e derrubar
-- [ ] Fazer o runner retomar de onde parou se uma rodada falhar
-- [x] Checagem de consistência: saldo igual à soma das transações e limite respeitado (falta o runner chamá-la)
+- [x] Scripts k6 de S1, S2 e S5, em modelo aberto
+- [x] Runner: subir, restaurar, aquecer, medir, coletar e derrubar
+- [x] Fazer o runner retomar de onde parou se uma rodada falhar
+- [x] Checagem de consistência: saldo igual à soma das transações e limite respeitado
 
 **Marco**
-- [ ] Compose com `cpuset`, limites de recursos e Postgres fixo
+- [x] Compose com `cpuset`, limites de recursos e Postgres fixo
 - [x] Testes de contrato em Hurl, rodando no CI
-- [ ] Prometheus, Grafana, cAdvisor e postgres_exporter
+- [x] Prometheus, Grafana, cAdvisor e postgres_exporter
 
-**Pronto quando:** um único comando rodar S1, S2 e S5 no Go, 5 vezes, com resultados próximos entre si e `dropped_iterations` zerado a 90% da capacidade.
+**Pronto quando:** `make ensaio` passar com o Go em S1, S2 e S5.
 
 ## 1.3 APIs
 
@@ -92,7 +92,8 @@ O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, 
 O código das stacks fica congelado durante as rodadas.
 
 **Igor**
-- [ ] Ensaio geral: uma rodada curta com as quatro stacks
+- [ ] `make ensaio` com as quatro stacks
+- [ ] Validar a medição no Linux só com o Go: 5 rodadas próximas entre si e sem perdas a 90% da capacidade
 - [ ] Executar as rodadas e refazer as inválidas
 - [ ] Analisar o S5
 

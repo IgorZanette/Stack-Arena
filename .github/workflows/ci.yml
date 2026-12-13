@@ -19,6 +19,13 @@ jobs:
       - name: Validar o OpenAPI
         run: make spec-validar
 
+  runner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Testar as regras e o fluxo da medição
+        run: make runner-testar
+
   api:
     name: api (${{ matrix.stack }})
     runs-on: ubuntu-latest

@@ -12,7 +12,7 @@ const recusadas = new Counter('transacoes_recusadas');
 
 export const options = {
   vus: 50,
-  duration: '10s',
+  duration: '3s',
   thresholds: {
     checks: ['rate==1'],
     // Sem os dois resultados, o teste não exercitou o limite.

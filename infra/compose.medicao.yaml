@@ -1,0 +1,85 @@
+# Complementa o compose.yaml durante a medição: núcleos exclusivos, limites e
+# observabilidade. Usado pelo runner, com os núcleos de infra/nucleos.env.
+
+x-medicao: &medicao
+  cpuset: ${CPUS_API}
+  mem_limit: 1g
+  memswap_limit: 1g
+
+x-observabilidade: &observabilidade
+  cpuset: ${CPUS_OBSERVABILIDADE}
+
+services:
+  api-go: *medicao
+
+  postgres:
+    cpuset: ${CPUS_POSTGRES}
+    mem_limit: 4g
+    memswap_limit: 4g
+    shm_size: 1g
+    command:
+      - postgres
+      - -cshared_buffers=1GB
+      - -ceffective_cache_size=3GB
+      - -cmax_connections=50
+      # Sem checkpoint nem autovacuum no meio de uma rodada: o banco é restaurado
+      # antes de cada uma, e os dois só acrescentariam ruído.
+      - -cmax_wal_size=8GB
+      - -ccheckpoint_timeout=1h
+      - -cautovacuum=off
+      # O commit não espera o disco, que não é o que se compara aqui.
+      - -csynchronous_commit=off
+
+  carga:
+    profiles: [carga]
+    image: grafana/k6:2.4.0
+    cpuset: ${CPUS_CARGA}
+    mem_limit: 6g
+    volumes:
+      - ../load:/load:ro
+    command: [run, --quiet, /load/carga.js]
+
+  cadvisor:
+    <<: *observabilidade
+    image: ghcr.io/google/cadvisor:v0.61.1
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=1s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service
+
+  postgres-exporter:
+    <<: *observabilidade
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    environment:
+      DATA_SOURCE_NAME: postgres://arena:arena@postgres:5432/postgres?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  prometheus:
+    <<: *observabilidade
+    image: prom/prometheus:v3.17.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observabilidade/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    <<: *observabilidade
+    image: grafana/grafana:13.4.0
+    environment:
+      # Só leitura e só nesta máquina.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/arena.json
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observabilidade/grafana:/etc/grafana/provisioning:ro

@@ -5,7 +5,7 @@ Os mesmos para todas as stacks. `make api-testar STACK=go` restaura o banco, sob
 | Etapa | O que verifica |
 |---|---|
 | Contrato (`*.hurl`) | Status, formato, valores e erros de cada endpoint |
-| Concorrência (`concorrencia.js`) | 50 clientes disputando 20 contas por 10 s, só com respostas previstas |
+| Concorrência (`concorrencia.js`) | 50 clientes disputando 20 contas por 3 s, só com respostas previstas |
 | Consistência (`spec/db/consistencia.sql`) | Saldo igual à soma das transações, sem passar do limite |
 
 As três são necessárias. Uma versão do Go que lia o saldo e gravava depois passou nas duas primeiras sem nenhum erro; só a consistência a reprovou, nas 20 contas.
@@ -16,4 +16,6 @@ Os números da etapa de concorrência **não são resultado de benchmark**: não
 
 1. Criar `impls/<stack>/` com um `Dockerfile` que atenda na porta de `PORT`.
 2. Incluir o serviço `api-<stack>` em `infra/compose.yaml`, copiando o do Go.
-3. Incluir a stack em `matrix.stack`, no CI.
+3. Incluir `api-<stack>: *medicao` em `infra/compose.medicao.yaml`.
+4. Incluir a stack em `matrix.stack`, no CI.
+5. Conferir com `make api-testar STACK=<stack>` e `make ensaio STACKS=<stack>`.

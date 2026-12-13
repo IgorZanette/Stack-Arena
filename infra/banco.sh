@@ -14,7 +14,12 @@ Uso: infra/banco.sh <comando>
 FIM
 }
 
-compose() { docker compose -f "$RAIZ/infra/compose.yaml" "$@"; }
+# MEDICAO=1 mantém o Postgres com os núcleos e limites da medição.
+ARQUIVOS=(-f "$RAIZ/infra/compose.yaml")
+if [[ "${MEDICAO:-}" == 1 ]]; then
+    ARQUIVOS+=(-f "$RAIZ/infra/compose.medicao.yaml" --env-file "$RAIZ/infra/nucleos.env")
+fi
+compose() { docker compose "${ARQUIVOS[@]}" "$@"; }
 
 # Executa no banco indicado o SQL recebido pela entrada padrão.
 sql() {

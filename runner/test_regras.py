@@ -1,0 +1,125 @@
+import unittest
+
+from regras import (
+    buscar_capacidade,
+    dentro_do_slo,
+    extrair,
+    lista_de_cpus,
+    problemas_da_rodada,
+    problemas_dos_nucleos,
+    resumir,
+)
+
+
+def medida(**mudancas):
+    base = {
+        "requisicoes": 1000,
+        "goodput": 100,
+        "taxa_de_erros": 0,
+        "perdidas": 0,
+        "latencia_ms": {"med": 1, "p(95)": 5, "p(99)": 10},
+        "recursos": {"cpu": {"carga": 1.0}},
+        "dentro_do_slo": True,
+    }
+    return {**base, **mudancas}
+
+
+class Busca(unittest.TestCase):
+    def test_encontra_o_limite_com_a_precisao_pedida(self):
+        for limite in (70, 999, 4000, 12_345, 87_654):
+            with self.subTest(limite):
+                achada = buscar_capacidade(lambda taxa: taxa <= limite, 2000)
+                self.assertLessEqual(achada, limite)
+                self.assertGreaterEqual(achada, limite / 1.06)
+
+    def test_nem_a_minima_passa(self):
+        self.assertIsNone(buscar_capacidade(lambda taxa: False, 2000))
+
+    def test_para_na_maxima(self):
+        self.assertEqual(buscar_capacidade(lambda taxa: True, 2000, maxima=50_000), 50_000)
+
+    def test_um_soluco_isolado_nao_muda_o_resultado(self):
+        vistas = set()
+
+        def falha_na_primeira_vez(taxa):
+            repetida = taxa in vistas
+            vistas.add(taxa)
+            return taxa <= 10_000 and repetida
+
+        self.assertGreaterEqual(buscar_capacidade(falha_na_primeira_vez, 2000), 9_400)
+
+
+class Slo(unittest.TestCase):
+    def test_limites(self):
+        self.assertTrue(dentro_do_slo(medida()))
+        self.assertFalse(dentro_do_slo(medida(latencia_ms={"p(99)": 100})))
+        self.assertFalse(dentro_do_slo(medida(taxa_de_erros=0.001)))
+        self.assertFalse(dentro_do_slo(medida(perdidas=1)))
+        self.assertFalse(dentro_do_slo(medida(requisicoes=0, latencia_ms={})))
+
+
+class Rodada(unittest.TestCase):
+    def test_gerador_saturado_ou_sem_medida_descarta(self):
+        self.assertEqual(problemas_da_rodada(medida(), 6), [])
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"carga": 4.9}}), 6))
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {}}), 6))
+
+    def test_api_lenta_e_resultado_e_nao_descarte(self):
+        self.assertEqual(problemas_da_rodada(medida(latencia_ms={"p(99)": 900}, perdidas=50), 6), [])
+
+    def test_resumo_usa_a_mediana(self):
+        resumo = resumir([medida(goodput=g) for g in (100, 101, 500)])
+        self.assertEqual(resumo["goodput"]["mediana"], 101)
+        self.assertEqual(resumo["rodadas"], 3)
+
+
+class Extracao(unittest.TestCase):
+    def test_usa_so_a_fase_de_medicao(self):
+        r = extrair(
+            {
+                "http_reqs": {"values": {"count": 9999}},
+                "http_reqs{scenario:medicao}": {"values": {"count": 1000}},
+                "http_req_failed{scenario:medicao}": {"values": {"rate": 0.1}},
+                "http_req_duration{scenario:medicao}": {"values": {"p(99)": 7}},
+                "http_req_duration{scenario:medicao,name:extrato}": {"values": {"p(99)": 6}},
+                "dropped_iterations": {"values": {"count": 50}},
+                "dropped_iterations{scenario:medicao}": {"values": {"count": 2}},
+            },
+            duracao=10,
+        )
+        self.assertEqual((r["vazao"], r["goodput"], r["perdidas"]), (100, 90, 2))
+        self.assertEqual(r["latencia_por_operacao_ms"], {"extrato": {"p(99)": 6}})
+
+
+class Nucleos(unittest.TestCase):
+    # i7-14700KF: 8 núcleos P com 2 threads (0 a 15) e 12 núcleos E (16 a 27).
+    P = set(range(16))
+    IRMAOS = {c: {c - c % 2, c - c % 2 + 1} for c in range(16)} | {c: {c} for c in range(16, 28)}
+
+    def problemas(self, **mudancas):
+        mapa = {
+            "CPUS_API": "2,4",
+            "CPUS_POSTGRES": "6-9",
+            "CPUS_CARGA": "10-15",
+            "CPUS_OBSERVABILIDADE": "16-27",
+            **mudancas,
+        }
+        return problemas_dos_nucleos({n: lista_de_cpus(v) for n, v in mapa.items()}, self.P, self.IRMAOS)
+
+    def test_mapa_do_projeto(self):
+        self.assertEqual(self.problemas(), [])
+
+    def test_recusa_mapas_errados(self):
+        errados = {
+            "dois threads do mesmo núcleo": {"CPUS_API": "2,3"},
+            "núcleo E no caminho medido": {"CPUS_API": "2,16", "CPUS_OBSERVABILIDADE": "17-27"},
+            "núcleo físico dividido": {"CPUS_POSTGRES": "5,7"},
+            "CPU que não existe": {"CPUS_CARGA": "30-35"},
+        }
+        for caso, mudanca in errados.items():
+            with self.subTest(caso):
+                self.assertTrue(self.problemas(**mudanca))
+
+
+if __name__ == "__main__":
+    unittest.main()

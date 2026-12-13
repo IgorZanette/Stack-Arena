@@ -110,7 +110,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 
 ## 8. Medição e ferramentas
 
-- **Carga:** primeiro, k6 com `ramping-arrival-rate` para achar o ponto em que o p99 estoura o SLO. Depois, `constant-arrival-rate` a 90% desse ponto, repetido 5 vezes. Acompanhar `dropped_iterations` e a CPU do k6 para garantir que o gargalo não é o gerador.
+- **Carga:** primeiro, o k6 sobe a taxa em degraus, com `constant-arrival-rate`, até achar o ponto em que o p99 estoura o SLO. Depois, mede a 90% desse ponto, 5 vezes. Acompanhar `dropped_iterations` e a CPU do k6 para garantir que o gargalo não é o gerador.
 - **Métricas:**
   - latência, erros e goodput vêm do k6;
   - CPU e RAM por container vêm do cAdvisor;
@@ -122,7 +122,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
   2. restaura o banco e aquece;
   3. roda os cenários 5 vezes, coleta os dados e derruba tudo.
 
-  Na Entrega 1, a estimativa é de ~5 h de máquina, ou uma madrugada. A versão completa levaria de 15 a 20 h.
+  Na Entrega 1, a estimativa é de ~4 h de máquina. A versão completa levaria de 15 a 20 h.
 - **Saída:** `results/<data>/<stack>/<cenário>/<rodada>.json` + `metadata.json` (versões, commit, hardware). Gráficos e site saem só desses arquivos.
 - **Gráficos:**
   - curva latência × vazão (mostra onde cada stack quebra);
@@ -135,7 +135,7 @@ O i7-14700KF tem 8 núcleos P (com hyperthreading, 16 threads) e 12 núcleos E. 
 
 | Componente | Núcleos | Observação |
 |---|---|---|
-| API em teste | 2 núcleos P | Usar os dois threads de cada núcleo físico, sem dividir núcleo com outro componente |
+| API em teste | 2 núcleos P | Um thread de cada núcleo, com o segundo livre: 2 vCPUs |
 | PostgreSQL | 2 núcleos P | |
 | k6 (gerador de carga) | 3 núcleos P | Precisa de CPU forte para não virar gargalo |
 | LLM falso (S6) | 1 núcleo P | |

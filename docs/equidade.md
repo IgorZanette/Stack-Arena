@@ -10,7 +10,7 @@ Condições iguais para todas as stacks. Se uma regra não puder ser cumprida, a
 | SQL | O de referência, em [spec/README.md](../spec/README.md), sem ORM |
 | Banco | PostgreSQL 18.7, mesma configuração, restaurado antes de cada rodada |
 | Conexões | 20 por API, somando todos os processos |
-| Recursos | 2 vCPUs e 1 GB de RAM |
+| Recursos | 2 vCPUs, um thread em cada um de 2 núcleos P, e 1 GB de RAM |
 | bcrypt | Custo 10 |
 | Extrato | 10 transações |
 | Execução | Build de release, sem modo debug e sem log por requisição |

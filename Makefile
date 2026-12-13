@@ -12,12 +12,22 @@ else
   SHELL := bash
 endif
 
+PYTHON := $(if $(filter Windows_NT,$(OS)),python,python3)
+
 .DEFAULT_GOAL := ajuda
 
 # Stack usada pelos comandos da seção APIs: make api-testar STACK=rust
 STACK ?= go
 
+# Filtros da seção Medição: make medir STACKS="go rust" CENARIOS=S5 PASTA=nome
+STACKS ?=
+CENARIOS ?=
+PASTA ?=
+
 COMPOSE := docker compose -f infra/compose.yaml
+MEDICAO := docker compose --env-file infra/nucleos.env -f infra/compose.yaml -f infra/compose.medicao.yaml
+MEDIR := PYTHONUTF8=1 BASH_DO_PROJETO="$(SHELL)" $(PYTHON) runner/medir.py \
+	$(if $(STACKS),--stacks $(STACKS)) $(if $(CENARIOS),--cenarios $(CENARIOS)) $(if $(PASTA),--pasta $(PASTA))
 REDOCLY := npx -y @redocly/cli@2.91.0
 
 ##@ Geral
@@ -27,7 +37,7 @@ ajuda: ## mostra esta lista
 	@LC_ALL=C awk 'BEGIN {FS = ":.*## "} /^##@ / {printf "\n%s\n", substr($$0, 5)} /^[a-z-]+:.*## / {printf "  make %-20s %s\n", $$1, $$2}' Makefile
 
 .PHONY: verificar
-verificar: spec-validar api-testar ## roda tudo o que o CI roda
+verificar: spec-validar runner-testar api-testar ## roda tudo o que o CI roda
 
 ##@ Especificação
 
@@ -67,12 +77,30 @@ api-logs: ## acompanha os logs da API
 api-testar: ## contrato, concorrência e consistência, com o banco restaurado
 	@$(SHELL) contract-tests/testar.sh $(STACK)
 
+##@ Medição (filtre com STACKS= e CENARIOS=)
+
+.PHONY: medir
+medir: ## medição oficial; exige Linux nativo e continua de onde parou
+	@$(MEDIR)
+
+.PHONY: ensaio
+ensaio: ## confere em ~1 min se a esteira de medição funciona
+	@$(MEDIR) --ensaio
+
+.PHONY: painel
+painel: ## sobe o Grafana em http://localhost:3000
+	$(MEDICAO) up -d --wait grafana prometheus cadvisor postgres-exporter
+
+.PHONY: runner-testar
+runner-testar: ## testes das regras da medição
+	@$(PYTHON) -m unittest discover -s runner
+
 ##@ Ambiente
 
 .PHONY: parar
 parar: ## para os containers e mantém os dados
-	$(COMPOSE) --profile "*" stop
+	$(MEDICAO) --profile "*" stop
 
 .PHONY: limpar
 limpar: ## remove os containers e apaga os dados do banco
-	$(COMPOSE) --profile "*" down --volumes
+	$(MEDICAO) --profile "*" down --volumes

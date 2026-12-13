@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento.** A especificação, o banco de dados e a API em Go estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
+> **Status: em desenvolvimento.** A especificação, o banco de dados, a API em Go e a esteira de medição estão prontos; ainda não há resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
 
 ## A pergunta
 
@@ -66,9 +66,10 @@ make                  # lista todos os comandos
 make banco-restaurar  # cria o banco ou volta ao estado inicial
 make api-subir        # sobe a API em http://localhost:8080
 make api-testar       # contrato, concorrência e consistência
+make ensaio           # confere a esteira de medição, com carga baixa
 ```
 
-O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) e os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md).
+O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
 
 ## Estrutura prevista
 
@@ -96,6 +97,10 @@ Cada entrega termina com resultados publicados antes de a próxima começar.
 - [ ] **Entrega 5, Zig e experimentos:** Zig e comparação de frameworks no Node.js
 
 As tarefas estão no [plano de ação](PLANO-DE-ACAO.md).
+
+## Uso de IA
+
+Este projeto é desenvolvido com auxílio de IA (Claude, da Anthropic) no planejamento, no código, nos testes e na documentação. As decisões e a responsabilidade pelo resultado são dos autores.
 
 ## Licença
 
