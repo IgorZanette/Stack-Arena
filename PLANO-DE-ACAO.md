@@ -42,23 +42,25 @@ O S5 mistura leitura, transações e login. Por isso, as quatro stacks já imple
 ## 1.1 Base
 
 **Igor**
-- [ ] Escrever `spec/openapi.yaml` com `/health`, extrato, transações e login
+- [x] Escrever `spec/openapi.yaml` com `/health`, extrato, transações e login
 - [ ] Preparar o Linux nativo e mapear os núcleos P e E com `lscpu --extended`
 
 **Marco**
-- [ ] Criar a estrutura de pastas, a licença e o esqueleto do CI
-- [ ] Criar o schema e o seed de 100 mil contas, com restauração por `TEMPLATE`
-- [ ] Escrever as regras de equidade em `docs/` e fixar as versões das stacks
+- [x] Criar a estrutura de pastas, a licença e o esqueleto do CI (cada pasta nasce com o primeiro arquivo)
+- [x] Criar o schema e o seed de 100 mil contas, com restauração por `TEMPLATE`
+- [x] Escrever as regras de equidade em `docs/` e fixar as versões das stacks
 
 **Pronto quando:** a spec cobrir os quatro endpoints e o seed restaurar do zero com um comando.
 
 ## 1.2 Medição
 
+**Antes de começar:** fechar o login no S5 e os núcleos da API, em [docs/decisoes.md](docs/decisoes.md).
+
 **Igor**
 - [ ] Scripts k6 de S1, S2 e S5, em modelo aberto
 - [ ] Runner: subir, restaurar, aquecer, medir, coletar e derrubar
 - [ ] Fazer o runner retomar de onde parou se uma rodada falhar
-- [ ] Checagem de consistência: saldo igual à soma das transações e limite respeitado
+- [x] Checagem de consistência: saldo igual à soma das transações e limite respeitado (falta o runner chamá-la)
 
 **Marco**
 - [ ] Compose com `cpuset`, limites de recursos e Postgres fixo

@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em planejamento.** Ainda não há código nem resultados. Este README descreve o que será construído e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
+> **Status: em desenvolvimento.** A especificação e o banco de dados estão prontos; ainda não há APIs nem resultados. Este README descreve o projeto completo e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
 
 ## A pergunta
 
@@ -57,6 +57,16 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 - **5 repetições por cenário:** mediana, dispersão e dados brutos publicados.
 - **Rápido e correto:** a stack que falhar na checagem de consistência é desclassificada naquele cenário.
 
+## Como rodar
+
+Por enquanto, dá para subir o banco com os dados do benchmark. Só é preciso ter o Docker e o Bash:
+
+```bash
+bash infra/banco.sh restaurar
+```
+
+O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) e os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md).
+
 ## Estrutura prevista
 
 ```
@@ -83,6 +93,10 @@ Cada entrega termina com resultados publicados antes de a próxima começar.
 - [ ] **Entrega 5, Zig e experimentos:** Zig e comparação de frameworks no Node.js
 
 As tarefas estão no [plano de ação](PLANO-DE-ACAO.md).
+
+## Licença
+
+[MIT](LICENSE)
 
 ## Autores
 

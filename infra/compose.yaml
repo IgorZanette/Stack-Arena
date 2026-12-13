@@ -1,0 +1,25 @@
+# Ambiente base. cpuset, limites de recursos e observabilidade entram na etapa 1.2.
+name: stack-arena
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      # Credencial de um banco local e descartável, sem dados reais.
+      POSTGRES_USER: arena
+      POSTGRES_PASSWORD: arena
+      POSTGRES_DB: postgres
+    ports:
+      # Só para desenvolvimento. 15432 evita conflito com um Postgres já instalado.
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      # Via TCP: durante a inicialização o Postgres só atende pelo socket.
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, arena, -d, postgres]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres:

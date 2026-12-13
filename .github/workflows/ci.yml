@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Validar o OpenAPI
+        run: npx -y @redocly/cli@2.91.0 lint spec/openapi.yaml
+
+  banco:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Criar o seed e restaurar do zero
+        run: bash infra/banco.sh restaurar
+      - name: Conferir a consistência
+        run: bash infra/banco.sh consistencia

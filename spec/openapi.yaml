@@ -1,0 +1,208 @@
+openapi: 3.1.0
+info:
+  title: Stack-Arena
+  version: 1.0.0
+  summary: API de um banco digital fictício, implementada igual em todas as stacks.
+  description: |
+    Contrato que toda implementação precisa cumprir. As regras que não cabem
+    aqui (SQL, transação, validação) estão em `spec/README.md`.
+
+    Valores monetários são inteiros, em centavos.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+security: []
+tags:
+  - name: infra
+    description: Sem acesso ao banco de dados.
+  - name: contas
+    description: Extrato e transações.
+  - name: auth
+    description: Verificação de senha.
+paths:
+  /health:
+    get:
+      tags: [infra]
+      operationId: health
+      summary: Resposta fixa, sem tocar no banco (S1)
+      responses:
+        '200':
+          description: API no ar.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+              example: { status: ok }
+  /contas/{id}/extrato:
+    get:
+      tags: [contas]
+      operationId: obterExtrato
+      summary: Saldo e as 10 transações mais recentes (S2)
+      parameters:
+        - $ref: '#/components/parameters/ContaId'
+      responses:
+        '200':
+          description: Extrato da conta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Extrato' }
+              example:
+                conta_id: 1
+                saldo: 60110
+                limite: 200000
+                transacoes:
+                  - id: 1900001
+                    tipo: debito
+                    valor: 499
+                    descricao: Transacao 20
+                    criada_em: '2026-01-21T00:00:01.000Z'
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/ContaNaoEncontrada' }
+  /contas/{id}/transacoes:
+    post:
+      tags: [contas]
+      operationId: criarTransacao
+      summary: Credita ou debita uma conta, respeitando o limite (S3)
+      parameters:
+        - $ref: '#/components/parameters/ContaId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovaTransacao' }
+            example: { tipo: debito, valor: 1500, descricao: Mercado }
+      responses:
+        '201':
+          description: Transação gravada. O saldo já inclui a transação.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TransacaoCriada' }
+              example: { id: 2000001, saldo: 58610, limite: 200000 }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404': { $ref: '#/components/responses/ContaNaoEncontrada' }
+        '422':
+          description: O débito deixaria o saldo abaixo do limite. Nada é gravado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { erro: limite_excedido }
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Confere a senha com bcrypt (S4)
+      description: Não emite sessão nem token, porque nenhum endpoint exige autenticação.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+            example: { email: conta1@stackarena.test, senha: senha-arena }
+      responses:
+        '200':
+          description: Senha correta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginOk' }
+              example: { conta_id: 1, nome: Conta 1 }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '401':
+          description: E-mail inexistente ou senha errada, com a mesma resposta.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+              example: { erro: credenciais_invalidas }
+components:
+  parameters:
+    ContaId:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, format: int32, minimum: 1 }
+  responses:
+    RequisicaoInvalida:
+      description: Parâmetro ou corpo fora do contrato.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: requisicao_invalida }
+    ContaNaoEncontrada:
+      description: A conta não existe.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { erro: conta_nao_encontrada }
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: ok }
+    Tipo:
+      type: string
+      enum: [credito, debito]
+    Transacao:
+      type: object
+      additionalProperties: false
+      required: [id, tipo, valor, descricao, criada_em]
+      properties:
+        id: { type: integer, format: int64 }
+        tipo: { $ref: '#/components/schemas/Tipo' }
+        valor: { type: integer, format: int64, minimum: 1 }
+        descricao: { type: string }
+        criada_em:
+          type: string
+          format: date-time
+          description: UTC, sempre com três casas de milissegundos e sufixo Z.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+    Extrato:
+      type: object
+      additionalProperties: false
+      required: [conta_id, saldo, limite, transacoes]
+      properties:
+        conta_id: { type: integer, format: int32 }
+        saldo: { type: integer, format: int64, description: Pode ser negativo até o limite. }
+        limite: { type: integer, format: int64, minimum: 0 }
+        transacoes:
+          type: array
+          description: Da mais recente para a mais antiga.
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Transacao' }
+    NovaTransacao:
+      type: object
+      required: [tipo, valor, descricao]
+      properties:
+        tipo: { $ref: '#/components/schemas/Tipo' }
+        valor: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
+        descricao: { type: string, minLength: 1, maxLength: 100 }
+    TransacaoCriada:
+      type: object
+      additionalProperties: false
+      required: [id, saldo, limite]
+      properties:
+        id: { type: integer, format: int64 }
+        saldo: { type: integer, format: int64 }
+        limite: { type: integer, format: int64, minimum: 0 }
+    Login:
+      type: object
+      required: [email, senha]
+      properties:
+        email: { type: string, minLength: 1, maxLength: 100 }
+        senha: { type: string, minLength: 1, maxLength: 72 }
+    LoginOk:
+      type: object
+      additionalProperties: false
+      required: [conta_id, nome]
+      properties:
+        conta_id: { type: integer, format: int32 }
+        nome: { type: string }
+    Erro:
+      type: object
+      additionalProperties: false
+      required: [erro]
+      properties:
+        erro:
+          type: string
+          enum: [requisicao_invalida, conta_nao_encontrada, limite_excedido, credenciais_invalidas]

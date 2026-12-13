@@ -1,0 +1,6 @@
+extends:
+  - recommended
+rules:
+  # A API só roda localmente e /health não tem caso de erro.
+  no-server-example.com: off
+  operation-4xx-response: off
