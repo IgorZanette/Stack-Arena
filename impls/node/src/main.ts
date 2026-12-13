@@ -31,9 +31,9 @@ function coordenar(): void {
   process.on('SIGINT', parar);
 
   // Seguir com metade da capacidade distorceria a medição em silêncio.
-  cluster.on('exit', (processo, codigo) => {
+  cluster.on('exit', (processo, codigo, sinal) => {
     if (parando) return;
-    console.error(`processo ${processo.process.pid} terminou com código ${codigo}`);
+    console.error(`processo ${processo.process.pid} terminou: ${sinal ?? `código ${codigo}`}`);
     process.exit(1);
   });
 }

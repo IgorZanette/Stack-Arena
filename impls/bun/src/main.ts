@@ -27,7 +27,7 @@ async function coordenar(): Promise<void> {
       onExit(filho, codigo) {
         if (parando) return;
         // Seguir com metade da capacidade distorceria a medição em silêncio.
-        console.error(`processo ${filho.pid} terminou com código ${codigo}`);
+        console.error(`processo ${filho.pid} terminou: ${filho.signalCode ?? `código ${codigo}`}`);
         process.exit(1);
       },
     }),
@@ -53,6 +53,8 @@ async function atender(): Promise<void> {
     port: porta,
     reusePort: true,
     maxRequestBodySize: 64 * 1024,
+    // Por padrão, o Bun fecha conexões paradas há 10 s; as outras stacks as mantêm.
+    idleTimeout: 0,
     fetch: criarApi(new Banco(sql)).fetch,
   });
   console.log(`processo ${process.pid} ouvindo em :${porta}`);

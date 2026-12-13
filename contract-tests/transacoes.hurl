@@ -67,6 +67,12 @@ HTTP 200
 [Asserts]
 jsonpath "$.transacoes[0].descricao" == "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
 
+# Campo desconhecido com nome especial em JavaScript também é ignorado
+POST {{api}}/contas/4/transacoes
+Content-Type: application/json
+{"tipo": "credito", "valor": 1, "descricao": "x", "__proto__": {"a": 1}, "constructor": {"prototype": 1}}
+HTTP 201
+
 # Conta que não existe
 POST {{api}}/contas/100001/transacoes
 Content-Type: application/json

@@ -15,6 +15,10 @@ export function criarApi(banco: Banco): FastifyInstance {
   const api = Fastify({
     logger: false,
     bodyLimit: 64 * 1024,
+    // Campos desconhecidos são ignorados, e por padrão o Fastify recusaria estes dois.
+    // É seguro: o corpo nunca é copiado para outro objeto.
+    onProtoPoisoning: 'ignore',
+    onConstructorPoisoning: 'ignore',
     // Por padrão, o Fastify aceitaria "1" no lugar de 1.
     ajv: { customOptions: { coerceTypes: false } },
   });
