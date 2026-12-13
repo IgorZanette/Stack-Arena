@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em planejamento.** Ainda não há código nem resultados. Este README descreve o que será construído e pode mudar.
+> **Status: em planejamento.** Ainda não há código nem resultados. Este README descreve o que será construído e pode mudar. A primeira entrega compara Go, Rust, Node.js e Bun; as outras stacks entram depois.
 
 ## A pergunta
 
@@ -14,36 +14,38 @@ O resultado principal será a **capacidade sob SLO**: a maior vazão sustentada 
 
 ![Arquitetura planejada: o k6 envia carga para uma API por vez, que usa PostgreSQL e um LLM falso; o runner orquestra as rodadas e grava os resultados](docs/img/arquitetura.svg)
 
-Tudo roda na mesma máquina, com Linux nativo e núcleos de CPU exclusivos para cada componente. O runner sobe uma stack por vez, restaura o banco, aquece a API, executa os cenários e guarda os dados brutos.
+Tudo roda na mesma máquina, com Linux nativo e núcleos de CPU exclusivos para cada componente. O diagrama mostra a versão completa: a primeira entrega usa quatro das sete stacks e não inclui o LLM falso, um servidor que imita o ritmo de resposta de uma IA.
+
+O runner sobe uma stack por vez, restaura o banco, aquece a API, executa os cenários e guarda os dados brutos.
 
 ## Stacks
 
-| Stack | Implementação planejada |
-|---|---|
-| Go | `net/http` + pgx |
-| Rust | Axum + SQLx |
-| Java | Spring Boot com virtual threads + HikariCP |
-| Node.js | Fastify + `pg` |
-| Bun | Hono + `Bun.sql` |
-| Python | FastAPI + asyncpg |
-| Zig | http.zig + pg.zig |
+| Stack | Implementação planejada | Entrega |
+|---|---|---|
+| Go | `net/http` + pgx | **1** |
+| Rust | Axum + SQLx | **1** |
+| Java | Spring Boot com virtual threads + HikariCP | 2 |
+| Node.js | Fastify + `pg` | **1** |
+| Bun | Hono + `Bun.sql` | **1** |
+| Python | FastAPI + asyncpg | 2 |
+| Zig | http.zig + pg.zig | 5 |
 
-O Go vem primeiro, como referência para validar a medição. Depois entram Rust, Node.js e Bun, e por fim as demais.
+O Go é o primeiro a ser implementado, como referência para validar a medição.
 
 ## Cenários
 
 A API simula um banco digital fictício, com contas, transações, login e um assistente de IA.
 
-| # | Cenário | O que mede |
-|---|---|---|
-| S1 | Overhead | Servidor HTTP e serialização |
-| S2 | Leitura | Extrato de conta no banco de dados |
-| S3 | Escrita concorrente | Transações simultâneas, com checagem de saldo |
-| S4 | CPU | Login com bcrypt |
-| S5 | Mix realista | 70% leitura, 25% transações e 5% login |
-| S6 | Streaming de IA | Conexões longas com um LLM falso |
-| S7 | Partida e pegada | Tempo até a 1ª resposta, RAM ociosa e tamanho da imagem |
-| S8 | Saturação | Comportamento a 150% da capacidade |
+| # | Cenário | O que mede | Entrega |
+|---|---|---|---|
+| S1 | Overhead | Servidor HTTP e serialização | **1** |
+| S2 | Leitura | Extrato de conta no banco de dados | **1** |
+| S3 | Escrita concorrente | Transações simultâneas, com checagem de saldo | 3 |
+| S4 | CPU | Login com bcrypt | 3 |
+| S5 | Mix realista | 70% leitura, 25% transações e 5% login | **1** |
+| S6 | Streaming de IA | Conexões longas com um LLM falso | 4 |
+| S7 | Partida e pegada | Tempo até a 1ª resposta, RAM ociosa e tamanho da imagem | 3 |
+| S8 | Saturação | Comportamento a 150% da capacidade | 3 |
 
 ## Regras de equidade
 
@@ -70,14 +72,17 @@ stack-arena/
 └─ docs/            # metodologia, decisões e limitações
 ```
 
-## Próximos passos
+## Roteiro
 
-- [ ] Especificação, regras e seed do banco
-- [ ] Esteira de medição validada com o Go de ponta a ponta
-- [ ] Implementação das demais stacks
-- [ ] Revisão aberta à comunidade
-- [ ] Rodadas completas
-- [ ] Relatório, site e dados brutos
+Cada entrega termina com resultados publicados antes de a próxima começar.
+
+- [ ] **Entrega 1, versão reduzida:** Go, Rust, Node.js e Bun em S1, S2 e S5
+- [ ] **Entrega 2, stacks de mercado:** Python e Java
+- [ ] **Entrega 3, limites:** escrita concorrente, CPU, partida e saturação
+- [ ] **Entrega 4, streaming de IA:** conexões longas
+- [ ] **Entrega 5, Zig e experimentos:** Zig e comparação de frameworks no Node.js
+
+As tarefas e os prazos estão no [plano de ação](PLANO-DE-ACAO.md).
 
 ## Autores
 

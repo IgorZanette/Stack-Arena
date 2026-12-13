@@ -13,6 +13,8 @@
 
 A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos recursos, qual stack entrega mais dentro de um SLO, e quanto isso custa?**
 
+> **O projeto sai em partes.** A Entrega 1 é uma versão reduzida, com 4 stacks e 3 cenários. As seções 2 a 9 descrevem a visão completa; a seção 10 diz o que entra em cada entrega.
+
 - **Resultado principal: capacidade sob SLO.** É a maior vazão sustentada com p99 abaixo de 100 ms e menos de 0,1% de erro. Vazão com erro alto não conta como vitória.
 - **Resultados por tipo de carga** (CPU, banco, espera de I/O, partida), em vez de um ranking único.
 - **Rápido e correto:** cada rodada termina com uma checagem de consistência dos dados.
@@ -52,18 +54,18 @@ A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos rec
 
 Regra: **uma implementação idiomática, de produção, por stack** no ranking principal. Variações vão para os experimentos bônus. Fixem a versão estável mais recente de cada uma na semana 1 e registrem no repositório.
 
-| Stack | Implementação | Por que entra |
-|---|---|---|
-| Go | `net/http` + pgx | Referência do v1, agora sem ORM |
-| Rust | Axum + SQLx | Sai do gateway e vira API |
-| Java | Java 25 + Spring Boot com virtual threads + HikariCP | Stack dominante em bancos e grandes empresas |
-| Node | Node LTS + Fastify + `pg` | Pedido nos comentários |
-| Bun | Bun + Hono + `Bun.sql` (cliente Postgres nativo) | O runtime mais pedido nos comentários |
-| Python | FastAPI + asyncpg, com 1 worker por vCPU | Linha de base do v1, agora corrigida |
-| Zig | http.zig + pg.zig | O azarão: o ecossistema ainda é pré-1.0, e isso faz parte da história |
-| .NET (opcional) | Minimal API + Native AOT | Costuma liderar benchmarks e é forte no mercado brasileiro |
+| Stack | Implementação | Por que entra | Entrega |
+|---|---|---|---|
+| Go | `net/http` + pgx | Referência do v1, agora sem ORM | **1** |
+| Rust | Axum + SQLx | Sai do gateway e vira API | **1** |
+| Java | Java 25 + Spring Boot com virtual threads + HikariCP | Stack dominante em bancos e grandes empresas | 2 |
+| Node | Node LTS + Fastify + `pg` | Pedido nos comentários | **1** |
+| Bun | Bun + Hono + `Bun.sql` (cliente Postgres nativo) | O runtime mais pedido nos comentários | **1** |
+| Python | FastAPI + asyncpg, com 1 worker por vCPU | Linha de base do v1, agora corrigida | 2 |
+| Zig | http.zig + pg.zig | O azarão: o ecossistema ainda é pré-1.0, e isso faz parte da história | 5 |
+| .NET (opcional) | Minimal API + Native AOT | Costuma liderar benchmarks e é forte no mercado brasileiro | sem data |
 
-**Experimentos bônus** (escolher 2 ou 3; cada um rende um post):
+**Experimentos bônus** (o segundo entra na Entrega 5; os demais ficam sem data):
 
 - Mesmo app Hono em Node × Bun × Deno (isola o runtime)
 - Express × Fastify × Hono no Node (isola o framework)
@@ -77,16 +79,16 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 
 **Domínio recomendado: um banco digital fictício**, com contas, transações, login e um "assistente de IA". Ele permite testar consistência sob concorrência e conversa com o público de pagamentos. Lembra a Rinha de Backend 2024, então vale citar como inspiração; o diferencial é comparar stacks com regras iguais e vários cenários.
 
-| # | Cenário | Endpoint | O que isola | Métrica-chave |
-|---|---|---|---|---|
-| S1 | Overhead | `GET /health` (JSON fixo) | Servidor HTTP e serialização | Capacidade sob SLO |
-| S2 | Leitura | `GET /contas/{id}/extrato` | Driver, pool, índice | p99 |
-| S3 | Escrita concorrente | `POST /contas/{id}/transacoes` | Transação com concorrência | Goodput + consistência |
-| S4 | CPU | `POST /auth/login` (bcrypt, custo fixo) | Paralelismo de CPU | Logins/s por vCPU |
-| S5 | Mix realista | 70% leitura, 25% transações, 5% login | Comportamento geral | **Capacidade sob SLO (resultado principal)** |
-| S6 | Streaming de IA | `GET /assistente/stream` (SSE) | Conexões longas, espera de I/O | Conexões simultâneas por GB, p99 do 1º token |
-| S7 | Partida e pegada | (sem carga) | Serverless e autoscaling | Tempo até a 1ª resposta, RAM ociosa, tamanho da imagem |
-| S8 | Saturação | S5 a 150% da capacidade | Falha rápida, fila ou queda | Erros, latência, tempo de recuperação |
+| # | Cenário | Endpoint | O que isola | Métrica-chave | Entrega |
+|---|---|---|---|---|---|
+| S1 | Overhead | `GET /health` (JSON fixo) | Servidor HTTP e serialização | Capacidade sob SLO | **1** |
+| S2 | Leitura | `GET /contas/{id}/extrato` | Driver, pool, índice | p99 | **1** |
+| S3 | Escrita concorrente | `POST /contas/{id}/transacoes` | Transação com concorrência | Goodput + consistência | 3 |
+| S4 | CPU | `POST /auth/login` (bcrypt, custo fixo) | Paralelismo de CPU | Logins/s por vCPU | 3 |
+| S5 | Mix realista | 70% leitura, 25% transações, 5% login | Comportamento geral | **Capacidade sob SLO (resultado principal)** | **1** |
+| S6 | Streaming de IA | `GET /assistente/stream` (SSE) | Conexões longas, espera de I/O | Conexões simultâneas por GB, p99 do 1º token | 4 |
+| S7 | Partida e pegada | (sem carga) | Serverless e autoscaling | Tempo até a 1ª resposta, RAM ociosa, tamanho da imagem | 3 |
+| S8 | Saturação | S5 a 150% da capacidade | Falha rápida, fila ou queda | Erros, latência, tempo de recuperação | 3 |
 
 - **S6:** a API chama um LLM falso e repassa os tokens ao cliente. O LLM falso é um serviço no compose que responde em streaming com atraso fixo, então não há custo de API.
 - **Consistência:** depois de S3 e S5, o saldo de cada conta precisa bater com a soma das transações, e nenhum saldo pode passar do limite. Stack que falhar é desclassificada naquele cenário.
@@ -104,7 +106,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 9. **Carga em modelo aberto:** taxa de chegada constante no k6. Com número fixo de threads, o gerador espera cada resposta antes de mandar a próxima e esconde a latência real na saturação (*coordinated omission*).
 10. **Uma máquina, núcleos separados:** tudo roda no mesmo PC, mas cada parte fica presa a núcleos exclusivos (`cpuset`), sem dividir CPU com as outras. Detalhes na seção 8.1.
 11. **5 repetições por cenário:** publicar mediana, dispersão e os dados brutos.
-12. **Revisão cruzada e comunidade:** um revisa a implementação do outro. Antes da rodada final, o repositório fica aberto 1 a 2 semanas para PRs de quem domina cada stack.
+12. **Revisão cruzada e comunidade:** um revisa a implementação do outro. Antes das rodadas da Entrega 1, o repositório fica aberto por uma semana para PRs de quem domina cada stack.
 
 ## 8. Medição e ferramentas
 
@@ -120,7 +122,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
   2. restaura o banco e aquece;
   3. roda os cenários 5 vezes, coleta os dados e derruba tudo.
 
-  São ~15 a 20 h de máquina, divididas em 2 ou 3 madrugadas.
+  Na Entrega 1, a estimativa é de ~5 h de máquina, ou uma madrugada. A versão completa levaria de 15 a 20 h.
 - **Saída:** `results/<data>/<stack>/<cenário>/<rodada>.json` + `metadata.json` (versões, commit, hardware). Gráficos e site saem só desses arquivos.
 - **Gráficos:**
   - curva latência × vazão (mostra onde cada stack quebra);
@@ -166,46 +168,53 @@ stack-arena/
 - **README por stack:** cada `impls/<stack>/README.md` registra o que foi aprendido. Vira material de post.
 - **README principal em português e inglês.**
 
-## 10. Cronograma (~10 semanas, ~10 h por semana cada)
+## 10. Entregas
 
-| Semanas | Fase | Entregas | Post |
+O projeto sai em partes. Cada entrega termina publicada, com resultados, site e post, e a seguinte só começa depois disso.
+
+| Entrega | Stacks | Cenários | Esforço de cada um |
 |---|---|---|---|
-| 1 | Desenho | Spec, regras, SLO, versões fixadas, repositório | Anúncio + enquete "quem vence?" |
-| 2–3 | Medição primeiro | Infra, k6, runner, testes de contrato e **Go de ponta a ponta** | "O que nosso v1 errou" |
-| 4–6 | Implementações | As outras stacks, cada uma passando no contrato + revisão cruzada | Bastidores ("Zig em 2026: onde dói") |
-| 7 | Comunidade | Janela de PRs de otimização | Convite aos comentaristas |
-| 8 | Rodadas | Execuções completas e validação | — |
-| 9–10 | Análise | Relatório, site, artigo | Série de resultados |
+| **1. Versão reduzida** | Go, Rust, Node e Bun | S1, S2 e S5 | 70 h, em 7 semanas |
+| 2. Stacks de mercado | + Python e Java | S1, S2 e S5 | 15 h |
+| 3. Limites | as seis | + S3, S4, S7 e S8 | 15 h |
+| 4. Streaming de IA | as seis | + S6 | 15 h |
+| 5. Zig e experimentos | + Zig | os que o driver permitir | 15 h |
 
-A regra mais importante é **medição primeiro**: o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes de escrever as outras APIs.
+- **A Entrega 1 já é um projeto completo.** Ela custa mais porque inclui a esteira de medição, que as outras reaproveitam.
+- **Medição primeiro:** o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes de escrever as outras APIs.
+- **Comparação justa entre entregas:** as stacks que aparecem no mesmo gráfico são medidas de novo juntas, com as mesmas versões.
 
-**Divisão sugerida:**
+**Divisão:**
 
-- **Igor:** Rust, Zig, Python + runner e k6.
-- **Marco:** Java, Node, Bun + observabilidade e site.
+- **Igor:** Rust, Python, Zig + runner e k6.
+- **Marco:** Node, Bun, Java + compose, observabilidade e site.
 - **Go:** em dupla, por ser a referência.
+
+Tarefas, horas e prazos estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
 
 ## 11. Série no LinkedIn
 
-| # | Post | Gancho |
-|---|---|---|
-| 1 | Anúncio + metodologia | "Vocês desenharam o v2" (tabela da seção 3, marcando quem sugeriu) + enquete |
-| 2 | O que o v1 errou | O Node "lento" era o bcrypt preso às 4 threads do libuv; Go sem limite de pool; Python sem hash |
-| 3 | Overhead e banco (S1–S3) | Rust × Go × Zig × Java |
-| 4 | Node × Bun | Mesmo código, runtimes diferentes |
-| 5 | Streaming de IA (S6) | "Quantas conversas simultâneas cabem em 1 GB?" |
-| 6 | Saturação (S8) | Quem cai com elegância |
-| 7 | Resultado final | Custo por milhão de requisições + site + repositório |
+| Entrega | Post | Gancho | Quem publica |
+|---|---|---|---|
+| 1 | Anúncio + metodologia | "Vocês desenharam o v2" (tabela da seção 3) + enquete | Igor |
+| 1 | O que o v1 errou | O Node "lento" era o bcrypt preso às 4 threads do libuv; Go sem limite de pool; Python sem hash | Marco |
+| 1 | Convite à revisão | "O código está aberto: achem os erros antes da rodada final" | Igor |
+| 1 | **Resultado da versão reduzida** | Go × Rust × Node × Bun: capacidade sob SLO e custo + site | Marco |
+| 2 | Python e Java | Vale trocar Python ou Java por Go? | Igor |
+| 3 | Saturação (S8) | Quem cai com elegância | Igor |
+| 3 | Partida e memória (S7) | O que muda no serverless | Marco |
+| 4 | Streaming de IA (S6) | "Quantas conversas simultâneas cabem em 1 GB?" | Marco |
+| 5 | Zig | Onde dói | Igor |
+| 5 | Artigo em inglês | Resultado completo, no dev.to ou no Medium | Marco |
 
-- **Revezamento:** alternar quem publica. O outro comenta e compartilha com texto próprio, não só repost.
+- **Quem não publica** comenta e compartilha com texto próprio, não só repost.
 - **Formato:** carrossel em PDF no tamanho 1080×1350, com o link do repositório no primeiro comentário.
-- **Fechamento:** terminar cada post com uma pergunta (ex.: "qual stack entra no v3?").
-- **Inglês:** publicar o resultado final também no dev.to ou no Medium.
+- **Fechamento:** terminar cada post com uma pergunta (ex.: "qual stack entra na próxima entrega?").
 - **Evento:** conferir o calendário da ERAD/RS (Escola Regional de Alto Desempenho) para submeter um artigo.
 
 ## 12. Riscos
 
-- **Escopo grande:** começar com um MVP de Go, Rust, Node e Bun nos cenários S1, S2, S5 e S6. O resto entra aos poucos, e cada stack nova vira um post.
+- **Escopo grande:** o projeto sai em entregas (seção 10), e nada novo entra numa entrega em andamento.
 - **Zig instável:** a linguagem é pré-1.0 e as bibliotecas quebram entre versões. Fixar a versão. Se o driver do Postgres não funcionar, o Zig participa só de S1, S6 e S7.
 - **Viés de familiaridade:** revisão cruzada e PRs da comunidade; o que sobrar vira limitação documentada.
 - **Ruído nas medições:** Linux nativo, `cpuset`, 5 rodadas e dispersão publicada.
@@ -215,7 +224,7 @@ A regra mais importante é **medição primeiro**: o problema do v1 estava na fo
 ## 13. Decisões em aberto
 
 - [ ] **Domínio:** banco fictício (recomendado) ou CRUD de usuários do v1.
-- [ ] **MVP:** quais 4 stacks entram primeiro.
+- [ ] **Entrega 1:** confirmar Go, Rust, Node e Bun em S1, S2 e S5.
 - [ ] **SLO:** p99 abaixo de 100 ms com menos de 0,1% de erro como ponto de partida.
 - [ ] **Hardware:** Linux nativo (dual boot ou pendrive) no PC do teste, com o mapa de núcleos definido.
 - [ ] **Ritmo:** horas por semana de cada um.
