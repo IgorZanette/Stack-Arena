@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" width="1200" height="830" role="img" aria-labelledby="t d" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title id="t">Arquitetura planejada do Stack-Arena</title>
+  <desc id="d">O k6 envia carga para uma API por vez, que usa PostgreSQL e um LLM falso. O runner orquestra as rodadas e grava os resultados, que geram os gráficos e o site.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+    <style>
+      .h{font-size:19px;font-weight:600;fill:#0f172a}.s{font-size:15px;fill:#475569}.z{font-size:16px;font-weight:600}.l{font-size:14px;fill:#334155}
+      .f{stroke:#334155;stroke-width:2.2;fill:none;marker-end:url(#a)}.m{stroke:#64748b;stroke-width:1.8;fill:none;stroke-dasharray:6 5;marker-end:url(#b)}
+      .e{fill:#fff;stroke:#94a3b8;stroke-width:1.5}.c{text-anchor:middle}
+    </style>
+  </defs>
+  <rect width="1200" height="830" rx="14" fill="#fff"/>
+  <rect x="20" y="20" width="1160" height="650" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="44" y="52" class="h">Uma única máquina, Linux nativo, núcleos exclusivos por componente</text>
+
+  <rect x="44" y="72" width="1112" height="300" rx="12" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="64" y="100" class="z" fill="#1d4ed8">Núcleos P: caminho da medição</text>
+  <rect x="70" y="160" width="230" height="130" rx="10" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="185" y="203" class="h c">k6</text><text x="185" y="230" class="s c">gerador de carga</text><text x="185" y="260" class="s c">3 núcleos P</text>
+
+  <rect x="430" y="120" width="340" height="220" rx="10" fill="#fff" stroke="#2563eb" stroke-width="3"/>
+  <text x="600" y="154" class="h c">API em teste</text><text x="600" y="179" class="s c">uma stack por vez</text>
+  <g font-size="15" font-weight="600" fill="#1e3a8a" text-anchor="middle">
+    <g fill="#dbeafe"><rect x="450" y="198" width="68" height="32" rx="16"/><rect x="527" y="198" width="68" height="32" rx="16"/><rect x="604" y="198" width="68" height="32" rx="16"/><rect x="681" y="198" width="68" height="32" rx="16"/><rect x="473" y="240" width="76" height="32" rx="16"/><rect x="560" y="240" width="80" height="32" rx="16"/><rect x="651" y="240" width="76" height="32" rx="16"/></g>
+    <text x="484" y="219">Go</text><text x="561" y="219">Rust</text><text x="638" y="219">Zig</text><text x="715" y="219">Java</text><text x="511" y="261">Node</text><text x="600" y="261">Python</text><text x="689" y="261">Bun</text>
+  </g>
+  <text x="600" y="308" class="s c">2 vCPUs e 1 GB</text><text x="600" y="328" class="s c">2 núcleos P</text>
+
+  <rect x="910" y="120" width="220" height="90" rx="10" fill="#fff" stroke="#d97706" stroke-width="2"/>
+  <text x="1020" y="152" class="h c">LLM falso</text><text x="1020" y="174" class="s c">streaming, atraso fixo</text><text x="1020" y="195" class="s c">1 núcleo P</text>
+  <rect x="910" y="250" width="220" height="90" rx="10" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+  <text x="1020" y="282" class="h c">PostgreSQL</text><text x="1020" y="304" class="s c">mesmo seed por rodada</text><text x="1020" y="325" class="s c">2 núcleos P</text>
+
+  <path class="f" d="M300 225H428"/><text x="364" y="214" class="l c">HTTP e SSE</text>
+  <path class="f" d="M770 165H908"/><text x="839" y="154" class="l c">SSE</text>
+  <path class="f" d="M770 295H908"/><text x="839" y="284" class="l c">20 conexões</text>
+
+  <rect x="44" y="412" width="1112" height="236" rx="12" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="540" y="440" class="z" fill="#475569">Núcleos E: orquestração e observabilidade</text>
+  <rect x="70" y="466" width="230" height="76" rx="10" fill="#fff" stroke="#be185d" stroke-width="2"/>
+  <text x="185" y="499" class="h c">Runner</text><text x="185" y="523" class="s c">5 rodadas por cenário</text>
+  <rect x="430" y="466" width="170" height="76" rx="10" class="e"/><text x="515" y="499" class="h c">cAdvisor</text><text x="515" y="523" class="s c">CPU e RAM</text>
+  <rect x="670" y="466" width="170" height="76" rx="10" class="e"/><text x="755" y="510" class="h c">Prometheus</text>
+  <rect x="910" y="466" width="220" height="76" rx="10" class="e"/><text x="1020" y="499" class="h c">postgres_exporter</text><text x="1020" y="523" class="s c">conexões e locks</text>
+  <rect x="670" y="584" width="170" height="46" rx="10" class="e"/><text x="755" y="613" class="h c">Grafana</text>
+
+  <path class="f" d="M185 466V292"/><text x="197" y="397" class="l">dispara e coleta</text>
+  <path class="m" d="M515 342V464"/><path class="m" d="M1020 342V464"/>
+  <path class="m" d="M600 504H668"/><path class="m" d="M910 504H842"/><path class="m" d="M755 542V582"/>
+
+  <path class="f" d="M185 542V718"/>
+  <rect x="70" y="720" width="230" height="76" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="1.5"/><text x="185" y="753" class="h c">results/</text><text x="185" y="777" class="s c">JSON bruto + metadados</text>
+  <rect x="430" y="720" width="340" height="76" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="1.5"/><text x="600" y="753" class="h c">report/</text><text x="600" y="777" class="s c">gráficos e análise</text>
+  <rect x="910" y="720" width="220" height="76" rx="10" fill="#fdf2f8" stroke="#be185d" stroke-width="1.5"/><text x="1020" y="753" class="h c">Site</text><text x="1020" y="777" class="s c">GitHub Pages</text>
+  <path class="f" d="M300 758H428"/><path class="f" d="M770 758H908"/>
+  <path class="f" d="M840 692H880"/><text x="888" y="697" class="l">fluxo do teste</text>
+  <path class="m" d="M1010 692H1050"/><text x="1058" y="697" class="l">métricas</text>
+</svg>
