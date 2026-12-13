@@ -1,0 +1,221 @@
+# Stack-Arena: plano do projeto
+
+> Plano de trabalho de Igor Zanette e Marco Antônio Santolin para o v2 do benchmark de APIs.
+> Documento interno: revisem a seção 3 antes de publicar este arquivo no repositório.
+
+**Descrição do repositório:** Mesma API, mesmas regras, mesmos recursos: benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python, medindo p95/p99, goodput e capacidade sob SLO.
+
+**Topics:** `benchmark` `performance` `load-testing` `k6` `rest-api` `golang` `rust` `zig` `java` `spring-boot` `nodejs` `bun` `python` `fastapi` `postgresql` `docker` `observability` `prometheus` `grafana` `latency`
+
+---
+
+## 1. A ideia central
+
+A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos recursos, qual stack entrega mais dentro de um SLO, e quanto isso custa?**
+
+- **Resultado principal: capacidade sob SLO.** É a maior vazão sustentada com p99 abaixo de 100 ms e menos de 0,1% de erro. Vazão com erro alto não conta como vitória.
+- **Resultados por tipo de carga** (CPU, banco, espera de I/O, partida), em vez de um ranking único.
+- **Rápido e correto:** cada rodada termina com uma checagem de consistência dos dados.
+
+## 2. Tendências que o plano cobre
+
+- **IA generativa:** APIs passam boa parte do tempo esperando um LLM e repassando streaming (cenário S6).
+- **FinOps:** custo por requisição e memória por instância pesam na escolha de stack (métrica de custo).
+- **Serverless e autoscaling:** tempo de partida importa (cenário S7, Java nativo com GraalVM).
+- **Disputa de runtimes JavaScript:** Node, Bun e Deno.
+- **Java moderno:** virtual threads e Java 25 LTS, muito usados em bancos.
+- **Rust e Zig saindo do nicho**, e Python 3.14 com build sem GIL.
+
+## 3. O que os comentários do v1 pediram
+
+| Quem comentou | O que pediu | Como entra no v2 |
+|---|---|---|
+| Erikson Souza | goodput, p95/p99, conexões ativas no banco, pool fixo, comportamento na saturação | Métricas principais + cenário de saturação (S8) |
+| Leandro Ramos | Mesma topologia e mesmo limite de conexões | Regras de equidade (seção 7), sem gateway no teste principal |
+| Guionardo Furlan | Pool de conexões no Go | Pool fixo em todas + experimento variando o pool |
+| Bruno P. | Várias rodadas e boxplot | 5 repetições, mediana e boxplot |
+| Alexandre Fernandes | Fastify ou Hono no lugar do Express | Node com Fastify + experimento Express × Fastify × Hono |
+| Gabriel Lacerda, Francisco João Pedro | Rust e Bun | Os dois entram; Zig também (o Bun é escrito em Zig) |
+| Ricardo Fahham | Case real de Python para Go | Métrica "quantas instâncias para atender 10 mil req/s" |
+
+## 4. Lições do v1 (não repetir)
+
+- Os testes de carga foram direto em uma instância de cada API (portas 8081, 8083 e 8085), sem passar pelo gateway.
+- Os pools eram diferentes: Go sem limite (provável causa dos 41% de erros), Node com 10 conexões, Python com até 15.
+- O Python não fazia hash de senha, enquanto Go e Node usavam bcrypt. Por isso o POST do Python parecia mais rápido.
+- O Node parecia lento porque o bcrypt roda nas 4 threads do libuv: ~110 hashes/s, exatamente o teto de vazão medido.
+- O Go estava com log de SQL ligado e o Gin em modo debug.
+- Os CSVs brutos e os resumos vinham de execuções diferentes, e o gráfico usava a vazão média por operação em vez da total.
+- Só houve uma execução por cenário, com JMeter, banco e APIs disputando os mesmos núcleos, sem nenhuma separação.
+
+## 5. Stacks
+
+Regra: **uma implementação idiomática, de produção, por stack** no ranking principal. Variações vão para os experimentos bônus. Fixem a versão estável mais recente de cada uma na semana 1 e registrem no repositório.
+
+| Stack | Implementação | Por que entra |
+|---|---|---|
+| Go | `net/http` + pgx | Referência do v1, agora sem ORM |
+| Rust | Axum + SQLx | Sai do gateway e vira API |
+| Java | Java 25 + Spring Boot com virtual threads + HikariCP | Stack dominante em bancos e grandes empresas |
+| Node | Node LTS + Fastify + `pg` | Pedido nos comentários |
+| Bun | Bun + Hono + `Bun.sql` (cliente Postgres nativo) | O runtime mais pedido nos comentários |
+| Python | FastAPI + asyncpg, com 1 worker por vCPU | Linha de base do v1, agora corrigida |
+| Zig | http.zig + pg.zig | O azarão: o ecossistema ainda é pré-1.0, e isso faz parte da história |
+| .NET (opcional) | Minimal API + Native AOT | Costuma liderar benchmarks e é forte no mercado brasileiro |
+
+**Experimentos bônus** (escolher 2 ou 3; cada um rende um post):
+
+- Mesmo app Hono em Node × Bun × Deno (isola o runtime)
+- Express × Fastify × Hono no Node (isola o framework)
+- Pool de 5, 10, 20, 50 e sem limite
+- Java na JVM × GraalVM native image (partida e memória contra vazão)
+- ORM × SQL puro (GORM × pgx, SQLAlchemy × asyncpg)
+- Python 3.14 sem GIL
+- Custo do gateway: acesso direto × gateway Rust do v1 × Nginx
+
+## 6. Domínio e cenários
+
+**Domínio recomendado: um banco digital fictício**, com contas, transações, login e um "assistente de IA". Ele permite testar consistência sob concorrência e conversa com o público de pagamentos. Lembra a Rinha de Backend 2024, então vale citar como inspiração; o diferencial é comparar stacks com regras iguais e vários cenários.
+
+| # | Cenário | Endpoint | O que isola | Métrica-chave |
+|---|---|---|---|---|
+| S1 | Overhead | `GET /health` (JSON fixo) | Servidor HTTP e serialização | Capacidade sob SLO |
+| S2 | Leitura | `GET /contas/{id}/extrato` | Driver, pool, índice | p99 |
+| S3 | Escrita concorrente | `POST /contas/{id}/transacoes` | Transação com concorrência | Goodput + consistência |
+| S4 | CPU | `POST /auth/login` (bcrypt, custo fixo) | Paralelismo de CPU | Logins/s por vCPU |
+| S5 | Mix realista | 70% leitura, 25% transações, 5% login | Comportamento geral | **Capacidade sob SLO (resultado principal)** |
+| S6 | Streaming de IA | `GET /assistente/stream` (SSE) | Conexões longas, espera de I/O | Conexões simultâneas por GB, p99 do 1º token |
+| S7 | Partida e pegada | (sem carga) | Serverless e autoscaling | Tempo até a 1ª resposta, RAM ociosa, tamanho da imagem |
+| S8 | Saturação | S5 a 150% da capacidade | Falha rápida, fila ou queda | Erros, latência, tempo de recuperação |
+
+- **S6:** a API chama um LLM falso e repassa os tokens ao cliente. O LLM falso é um serviço no compose que responde em streaming com atraso fixo, então não há custo de API.
+- **Consistência:** depois de S3 e S5, o saldo de cada conta precisa bater com a soma das transações, e nenhum saldo pode passar do limite. Stack que falhar é desclassificada naquele cenário.
+
+## 7. Regras de equidade
+
+1. **Mesma especificação:** um único OpenAPI + testes de contrato (com Hurl) que toda implementação precisa passar. Mesmos status HTTP, mesmo JSON, senha nunca exposta, paginação fixa.
+2. **Mesmos recursos:** cada API num container com 2 vCPUs e 1 GB, presa a núcleos dedicados (`cpuset`). Uma stack por vez na máquina.
+3. **Mesmo banco:** Postgres com configuração fixa e o mesmo seed (ex.: 100 mil contas), restaurado antes de cada rodada com `CREATE DATABASE ... TEMPLATE`.
+4. **Mesmo pool:** 20 conexões por API, em todas.
+5. **Mesmo trabalho:** bcrypt com o mesmo custo, SQL puro sem ORM, mesmo limite de paginação.
+6. **Modo produção:** build release, log por requisição desligado, nada de modo debug.
+7. **Todos os núcleos em uso:** cada stack usa os 2 vCPUs do jeito idiomático (threads, ou 2 processos em Node, Bun e Python), e isso fica documentado.
+8. **Aquecimento:** 60 s descartados antes de medir, por causa do JIT no Java, no V8 e no JavaScriptCore.
+9. **Carga em modelo aberto:** taxa de chegada constante no k6. Com número fixo de threads, o gerador espera cada resposta antes de mandar a próxima e esconde a latência real na saturação (*coordinated omission*).
+10. **Uma máquina, núcleos separados:** tudo roda no mesmo PC, mas cada parte fica presa a núcleos exclusivos (`cpuset`), sem dividir CPU com as outras. Detalhes na seção 8.1.
+11. **5 repetições por cenário:** publicar mediana, dispersão e os dados brutos.
+12. **Revisão cruzada e comunidade:** um revisa a implementação do outro. Antes da rodada final, o repositório fica aberto 1 a 2 semanas para PRs de quem domina cada stack.
+
+## 8. Medição e ferramentas
+
+- **Carga:** primeiro, k6 com `ramping-arrival-rate` para achar o ponto em que o p99 estoura o SLO. Depois, `constant-arrival-rate` a 90% desse ponto, repetido 5 vezes. Acompanhar `dropped_iterations` e a CPU do k6 para garantir que o gargalo não é o gerador.
+- **Métricas:**
+  - latência, erros e goodput vêm do k6;
+  - CPU e RAM por container vêm do cAdvisor;
+  - conexões ativas, locks e transações por segundo vêm do postgres_exporter.
+
+  Tudo vai para Prometheus e Grafana. Nada de instrumentação dentro das APIs no teste principal, porque o custo dela varia por stack.
+- **Runner:** um script que faz, para cada stack:
+  1. sobe os containers e espera ficarem saudáveis;
+  2. restaura o banco e aquece;
+  3. roda os cenários 5 vezes, coleta os dados e derruba tudo.
+
+  São ~15 a 20 h de máquina, divididas em 2 ou 3 madrugadas.
+- **Saída:** `results/<data>/<stack>/<cenário>/<rodada>.json` + `metadata.json` (versões, commit, hardware). Gráficos e site saem só desses arquivos.
+- **Gráficos:**
+  - curva latência × vazão (mostra onde cada stack quebra);
+  - boxplot das 5 rodadas;
+  - custo por milhão de requisições (preço por hora de uma VM com 2 vCPUs ÷ capacidade sob SLO).
+
+### 8.1 Rodando em uma única máquina
+
+O i7-14700KF tem 8 núcleos P (com hyperthreading, 16 threads) e 12 núcleos E. A divisão proposta:
+
+| Componente | Núcleos | Observação |
+|---|---|---|
+| API em teste | 2 núcleos P | Usar os dois threads de cada núcleo físico, sem dividir núcleo com outro componente |
+| PostgreSQL | 2 núcleos P | |
+| k6 (gerador de carga) | 3 núcleos P | Precisa de CPU forte para não virar gargalo |
+| LLM falso (S6) | 1 núcleo P | |
+| Prometheus, Grafana, cAdvisor, exporters, sistema | Núcleos E | Nada disso entra no caminho da medição |
+
+Regras:
+
+- **Mapear os núcleos antes:** rodar `lscpu --extended` para ver quais CPUs lógicas são P ou E e quais são threads irmãs do mesmo núcleo físico. Nunca colocar dois componentes nos dois threads de um mesmo núcleo.
+- **Linux nativo:** dual boot ou pendrive com Ubuntu. No Windows, o Docker Desktop roda dentro de uma VM do WSL2, e o `cpuset` não garante núcleos físicos P ou E, o que invalida a separação.
+- **Rede local:** o k6 acessa a API pela rede do Docker na própria máquina. Não há latência de rede real; isso entra nas limitações. Em troca, a rede deixa de ser gargalo.
+- **Máquina quieta:** governador de CPU em `performance`, nada mais aberto durante as rodadas, e temperatura monitorada para evitar queda de clock.
+- **Limitação a documentar:** cache L3 e memória continuam compartilhados entre os componentes. O efeito é pequeno e igual para todas as stacks, mas deve constar no README.
+
+## 9. Estrutura do repositório
+
+```
+stack-arena/
+├─ spec/            # openapi.yaml, regras, seed do banco
+├─ impls/           # go/ rust/ java/ node/ bun/ python/ zig/
+├─ contract-tests/  # testes Hurl que toda implementação precisa passar
+├─ load/            # scripts k6 por cenário
+├─ infra/           # compose, Postgres, LLM falso, Prometheus, Grafana
+├─ runner/          # orquestra as rodadas e coleta resultados
+├─ results/         # dados brutos + metadados de cada execução
+├─ report/          # gera gráficos e o site (GitHub Pages)
+└─ docs/            # metodologia, decisões (ADRs), lições do v1, limitações
+```
+
+- **CI:** o GitHub Actions builda cada imagem e roda os testes de contrato. O benchmark em si não roda no CI, porque o ambiente é ruidoso.
+- **README por stack:** cada `impls/<stack>/README.md` registra o que foi aprendido. Vira material de post.
+- **README principal em português e inglês.**
+
+## 10. Cronograma (~10 semanas, ~10 h por semana cada)
+
+| Semanas | Fase | Entregas | Post |
+|---|---|---|---|
+| 1 | Desenho | Spec, regras, SLO, versões fixadas, repositório | Anúncio + enquete "quem vence?" |
+| 2–3 | Medição primeiro | Infra, k6, runner, testes de contrato e **Go de ponta a ponta** | "O que nosso v1 errou" |
+| 4–6 | Implementações | As outras stacks, cada uma passando no contrato + revisão cruzada | Bastidores ("Zig em 2026: onde dói") |
+| 7 | Comunidade | Janela de PRs de otimização | Convite aos comentaristas |
+| 8 | Rodadas | Execuções completas e validação | — |
+| 9–10 | Análise | Relatório, site, artigo | Série de resultados |
+
+A regra mais importante é **medição primeiro**: o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes de escrever as outras APIs.
+
+**Divisão sugerida:**
+
+- **Igor:** Rust, Zig, Python + runner e k6.
+- **Marco:** Java, Node, Bun + observabilidade e site.
+- **Go:** em dupla, por ser a referência.
+
+## 11. Série no LinkedIn
+
+| # | Post | Gancho |
+|---|---|---|
+| 1 | Anúncio + metodologia | "Vocês desenharam o v2" (tabela da seção 3, marcando quem sugeriu) + enquete |
+| 2 | O que o v1 errou | O Node "lento" era o bcrypt preso às 4 threads do libuv; Go sem limite de pool; Python sem hash |
+| 3 | Overhead e banco (S1–S3) | Rust × Go × Zig × Java |
+| 4 | Node × Bun | Mesmo código, runtimes diferentes |
+| 5 | Streaming de IA (S6) | "Quantas conversas simultâneas cabem em 1 GB?" |
+| 6 | Saturação (S8) | Quem cai com elegância |
+| 7 | Resultado final | Custo por milhão de requisições + site + repositório |
+
+- **Revezamento:** alternar quem publica. O outro comenta e compartilha com texto próprio, não só repost.
+- **Formato:** carrossel em PDF no tamanho 1080×1350, com o link do repositório no primeiro comentário.
+- **Fechamento:** terminar cada post com uma pergunta (ex.: "qual stack entra no v3?").
+- **Inglês:** publicar o resultado final também no dev.to ou no Medium.
+- **Evento:** conferir o calendário da ERAD/RS (Escola Regional de Alto Desempenho) para submeter um artigo.
+
+## 12. Riscos
+
+- **Escopo grande:** começar com um MVP de Go, Rust, Node e Bun nos cenários S1, S2, S5 e S6. O resto entra aos poucos, e cada stack nova vira um post.
+- **Zig instável:** a linguagem é pré-1.0 e as bibliotecas quebram entre versões. Fixar a versão. Se o driver do Postgres não funcionar, o Zig participa só de S1, S6 e S7.
+- **Viés de familiaridade:** revisão cruzada e PRs da comunidade; o que sobrar vira limitação documentada.
+- **Ruído nas medições:** Linux nativo, `cpuset`, 5 rodadas e dispersão publicada.
+- **k6 como gargalo:** com tudo na mesma máquina, o k6 tem só 3 núcleos. Se `dropped_iterations` aparecer ou a CPU do k6 passar de ~80%, mover mais um núcleo P para ele (e tirar do LLM falso, que só é usado no S6).
+- **Memória da JVM:** ajustar `-XX:MaxRAMPercentage` para caber no limite do container.
+
+## 13. Decisões em aberto
+
+- [ ] **Domínio:** banco fictício (recomendado) ou CRUD de usuários do v1.
+- [ ] **MVP:** quais 4 stacks entram primeiro.
+- [ ] **SLO:** p99 abaixo de 100 ms com menos de 0,1% de erro como ponto de partida.
+- [ ] **Hardware:** Linux nativo (dual boot ou pendrive) no PC do teste, com o mapa de núcleos definido.
+- [ ] **Ritmo:** horas por semana de cada um.
