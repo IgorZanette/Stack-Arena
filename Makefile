@@ -97,6 +97,11 @@ runner-testar: ## testes das regras da medição
 
 ##@ Ambiente
 
+.PHONY: editor-preparar
+editor-preparar: ## instala os tipos de Node e Bun, para o editor não acusar erros falsos
+	cd impls/node && npm ci --ignore-scripts --no-audit --no-fund
+	cd impls/bun && npm install --no-package-lock --ignore-scripts --no-audit --no-fund
+
 .PHONY: parar
 parar: ## para os containers e mantém os dados
 	$(MEDICAO) --profile "*" stop
