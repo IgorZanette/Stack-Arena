@@ -18,8 +18,11 @@ const DURACAO = Number(__ENV.DURACAO);
 const API = 'http://api:8080';
 const CONTAS = 100000;
 
-// VUs para uma latência média de até 50 ms, acima da que cabe num p99 de 100 ms.
-const VUS = Math.min(Math.max(Math.ceil(TAXA * 0.05), 200), 3000);
+// Se a API parar por um instante, as requisições que chegam precisam de VUs livres;
+// sem eles, o k6 as perde. Até 12,5 mil req/s há folga para 120 ms de pausa. Acima
+// disso, a folga cai até 50 ms: cada VU é uma conexão, e milhares delas a mais
+// pioraram a latência que se quer medir.
+const VUS = Math.ceil(Math.max(TAXA * 0.05, Math.min(TAXA * 0.12, 1500), 200));
 
 // 422 é a resposta certa para um débito além do limite, não um erro.
 http.setResponseCallback(http.expectedStatuses(200, 201, 422));

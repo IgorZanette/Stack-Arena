@@ -81,7 +81,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 
 | # | Cenário | Endpoint | O que isola | Métrica-chave | Entrega |
 |---|---|---|---|---|---|
-| S1 | Overhead | `GET /health` (JSON fixo) | Servidor HTTP e serialização | Capacidade sob SLO | **1** |
+| S1 | Overhead | `GET /health` (JSON fixo) | Servidor HTTP e serialização | CPU por requisição | **1** |
 | S2 | Leitura | `GET /contas/{id}/extrato` | Driver, pool, índice | p99 | **1** |
 | S3 | Escrita concorrente | `POST /contas/{id}/transacoes` | Transação com concorrência | Goodput + consistência | 3 |
 | S4 | CPU | `POST /auth/login` (bcrypt, custo fixo) | Paralelismo de CPU | Logins/s por vCPU | 3 |
@@ -105,12 +105,12 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 8. **Aquecimento:** 60 s descartados antes de medir, por causa do JIT no Java, no V8 e no JavaScriptCore.
 9. **Carga em modelo aberto:** taxa de chegada constante no k6. Com número fixo de threads, o gerador espera cada resposta antes de mandar a próxima e esconde a latência real na saturação (*coordinated omission*).
 10. **Uma máquina, núcleos separados:** tudo roda no mesmo PC, mas cada parte fica presa a núcleos exclusivos (`cpuset`), sem dividir CPU com as outras. Detalhes na seção 8.1.
-11. **5 repetições por cenário:** publicar mediana, dispersão e os dados brutos.
+11. **Repetições:** 3 buscas da capacidade e 5 rodadas por cenário. Publicar mediana, dispersão e os dados brutos.
 12. **Revisão cruzada e comunidade:** um revisa a implementação do outro antes das rodadas finais. Depois da publicação, PRs de quem domina cada stack são bem-vindos e entram na medição seguinte.
 
 ## 8. Medição e ferramentas
 
-- **Carga:** primeiro, o k6 sobe a taxa em degraus, com `constant-arrival-rate`, até achar o ponto em que o p99 estoura o SLO. Depois, mede a 90% desse ponto, 5 vezes. Acompanhar `dropped_iterations` e a CPU do k6 para garantir que o gargalo não é o gerador.
+- **Carga:** primeiro, o k6 sobe a taxa em degraus, com `constant-arrival-rate`, até achar o ponto em que o p99 estoura o SLO, 3 vezes por stack. Depois, mede todas as stacks na mesma taxa, 5 vezes. O S1 usa só a taxa fixa, porque o k6 satura antes das APIs mais rápidas. Acompanhar `dropped_iterations` e a CPU do k6 para garantir que o gargalo não é o gerador.
 - **Métricas:**
   - latência, erros e goodput vêm do k6;
   - CPU e RAM por container vêm do cAdvisor;
@@ -120,14 +120,15 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 - **Runner:** um script que faz, para cada stack:
   1. sobe os containers e espera ficarem saudáveis;
   2. restaura o banco e aquece;
-  3. roda os cenários 5 vezes, coleta os dados e derruba tudo.
+  3. mede, coleta os dados e derruba tudo, alternando as stacks a cada repetição.
 
-  Na Entrega 1, a estimativa é de ~4 h de máquina. A versão completa levaria de 15 a 20 h.
+  Na Entrega 1, a estimativa é de ~5 h de máquina. A versão completa ainda precisa ser estimada.
 - **Saída:** `results/<data>/<stack>/<cenário>/<rodada>.json` + `metadata.json` (versões, commit, hardware). Gráficos e site saem só desses arquivos.
 - **Gráficos:**
   - curva latência × vazão (mostra onde cada stack quebra);
-  - boxplot das 5 rodadas;
-  - custo por milhão de requisições (preço por hora de uma VM com 2 vCPUs ÷ capacidade sob SLO).
+  - boxplot da capacidade e do p99 na taxa comum;
+  - CPU por requisição;
+  - custo relativo entre as stacks, sem valor em reais: na nuvem, 2 vCPUs costumam ser um núcleo físico, e aqui são dois.
 
 ### 8.1 Rodando em uma única máquina
 
@@ -186,8 +187,8 @@ O projeto sai em partes. Cada entrega termina publicada, com resultados, site e 
 
 **Divisão sugerida** (qualquer um pode pegar qualquer tarefa):
 
-- **Igor:** Rust, Python, Zig + runner e k6.
-- **Marco:** Node, Bun, Java + compose, observabilidade e site.
+- **Igor:** Rust + runner e k6.
+- **Marco:** Node, Bun, Python, Java, Zig + compose, observabilidade e site.
 - **Go:** em dupla, por ser a referência.
 
 Não há prazos nem reuniões: cada um avança no próprio ritmo. As tarefas estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).
@@ -218,7 +219,7 @@ Não há prazos nem reuniões: cada um avança no próprio ritmo. As tarefas est
 - **Zig instável:** a linguagem é pré-1.0 e as bibliotecas quebram entre versões. Fixar a versão. Se o driver do Postgres não funcionar, o Zig participa só de S1, S6 e S7.
 - **Viés de familiaridade:** revisão cruzada e PRs da comunidade; o que sobrar vira limitação documentada.
 - **Ruído nas medições:** Linux nativo, `cpuset`, 5 rodadas e dispersão publicada.
-- **k6 como gargalo:** com tudo na mesma máquina, o k6 tem só 3 núcleos. Se `dropped_iterations` aparecer ou a CPU do k6 passar de ~80%, mover mais um núcleo P para ele (e tirar do LLM falso, que só é usado no S6).
+- **k6 como gargalo:** com tudo na mesma máquina, o k6 tem só 3 núcleos. Se `dropped_iterations` aparecer ou a CPU do k6 passar de ~60%, o limite medido é dele, e o runner avisa. Um núcleo P a mais não ajudou nos testes.
 - **Memória da JVM:** ajustar `-XX:MaxRAMPercentage` para caber no limite do container.
 
 ## 13. Decisões adotadas

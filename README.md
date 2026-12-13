@@ -54,7 +54,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 - **Mesmo trabalho:** SQL puro, mesmo custo de bcrypt e mesmos dados iniciais.
 - **Modo produção:** build de release, sem debug e sem log por requisição.
 - **Carga em modelo aberto:** taxa de chegada constante, para não esconder a latência na saturação.
-- **5 repetições por cenário:** mediana, dispersão e dados brutos publicados.
+- **Repetições:** 3 buscas da capacidade e 5 rodadas na mesma taxa para todas, com mediana, dispersão e dados brutos publicados.
 - **Rápido e correto:** a stack que falhar na checagem de consistência é desclassificada naquele cenário.
 
 ## Como rodar
@@ -69,7 +69,7 @@ make api-testar       # contrato, concorrência e consistência
 make ensaio           # confere a esteira de medição, com carga baixa
 ```
 
-O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
+O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md), os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md) e a medição em [runner/](runner/README.md).
 
 ## Estrutura prevista
 

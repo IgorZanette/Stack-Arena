@@ -1,6 +1,8 @@
 import unittest
 
 from regras import (
+    alternar,
+    banco_saturado,
     buscar_capacidade,
     dentro_do_slo,
     extrair,
@@ -8,17 +10,19 @@ from regras import (
     problemas_da_rodada,
     problemas_dos_nucleos,
     resumir,
+    taxa_comum,
 )
 
 
 def medida(**mudancas):
     base = {
         "requisicoes": 1000,
+        "vazao": 100,
         "goodput": 100,
         "taxa_de_erros": 0,
         "perdidas": 0,
         "latencia_ms": {"med": 1, "p(95)": 5, "p(99)": 10},
-        "recursos": {"cpu": {"carga": 1.0}},
+        "recursos": {"cpu": {"api": 0.5, "carga": 1.0}},
         "dentro_do_slo": True,
     }
     return {**base, **mudancas}
@@ -31,6 +35,14 @@ class Busca(unittest.TestCase):
                 achada = buscar_capacidade(lambda taxa: taxa <= limite, 2000)
                 self.assertLessEqual(achada, limite)
                 self.assertGreaterEqual(achada, limite / 1.06)
+
+    def test_repeticao_em_passos_menores(self):
+        for inicial in (9_000, 12_345, 15_000):
+            with self.subTest(inicial):
+                taxas = []
+                achada = buscar_capacidade(lambda t: taxas.append(t) or t <= 12_345, inicial, fator=1.2)
+                self.assertAlmostEqual(achada, 12_345, delta=12_345 * 0.06)
+                self.assertLess(max(taxas), 12_345 * 1.3)
 
     def test_nem_a_minima_passa(self):
         self.assertIsNone(buscar_capacidade(lambda taxa: False, 2000))
@@ -54,14 +66,37 @@ class Slo(unittest.TestCase):
         self.assertTrue(dentro_do_slo(medida()))
         self.assertFalse(dentro_do_slo(medida(latencia_ms={"p(99)": 100})))
         self.assertFalse(dentro_do_slo(medida(taxa_de_erros=0.001)))
-        self.assertFalse(dentro_do_slo(medida(perdidas=1)))
         self.assertFalse(dentro_do_slo(medida(requisicoes=0, latencia_ms={})))
+
+    def test_perdidas_contam_como_erro(self):
+        self.assertTrue(dentro_do_slo(medida(requisicoes=100_000, perdidas=90)))
+        self.assertFalse(dentro_do_slo(medida(requisicoes=100_000, perdidas=110)))
+        self.assertFalse(dentro_do_slo(medida(requisicoes=100_000, perdidas=60, taxa_de_erros=0.0006)))
+
+
+class Comparacao(unittest.TestCase):
+    def test_taxa_comum_sai_da_mais_lenta(self):
+        self.assertEqual(taxa_comum([30_000, 10_000, 20_000]), 7_000)
+
+    def test_cada_repeticao_comeca_por_outra_stack(self):
+        ordens = [alternar(["go", "node", "rust"], n) for n in range(3)]
+        self.assertEqual([o[0] for o in ordens], ["go", "node", "rust"])
+        self.assertTrue(all(sorted(o) == ["go", "node", "rust"] for o in ordens))
+
+    def test_cpu_por_requisicao(self):
+        resumo = resumir([medida(), medida()])
+        self.assertEqual(resumo["cpu_us_por_requisicao"]["mediana"], 5_000)
+
+    def test_banco_saturado(self):
+        self.assertFalse(banco_saturado(medida(recursos={"cpu": {"postgres": 3.1}}), 4))
+        self.assertTrue(banco_saturado(medida(recursos={"cpu": {"postgres": 3.3}}), 4))
 
 
 class Rodada(unittest.TestCase):
     def test_gerador_saturado_ou_sem_medida_descarta(self):
         self.assertEqual(problemas_da_rodada(medida(), 6), [])
-        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"carga": 4.9}}), 6))
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"api": 1, "carga": 3.7}}), 6))
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"carga": 1}}), 6))
         self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {}}), 6))
 
     def test_api_lenta_e_resultado_e_nao_descarte(self):

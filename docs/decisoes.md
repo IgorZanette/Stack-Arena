@@ -43,5 +43,28 @@ Num teste de 15 mil req/s sem aquecimento, todas as requisições perdidas (cerc
 ### A capacidade é buscada em degraus
 O plano previa uma rampa contínua. Em degraus de taxa fixa, cada ponto tem o próprio p99, e os mesmos dados formam a curva de latência por vazão.
 
-### O gerador também é vigiado
-Se o k6 passar de 80% da CPU dele na busca, a capacidade sai marcada como limite do gerador, não da API. Nas rodadas, o mesmo motivo descarta a medida.
+### A capacidade é buscada três vezes
+Numa busca só, o resultado principal sairia sem dispersão. As repetições partem da capacidade já achada, em passos de 20%, para gastar menos tempo.
+
+### As rodadas usam a mesma taxa para todas as stacks
+O desenho anterior media cada stack a 90% da própria capacidade. A vazão saía quase igual nas 5 rodadas, e o p99 não podia ser comparado, porque cada stack atendia uma carga diferente. Agora a taxa é 70% da capacidade da stack mais lenta, e dá para comparar latência, memória e CPU por requisição.
+
+### As stacks se alternam
+A cada repetição, outra stack começa. Medir uma stack inteira de cada vez misturaria o resultado com o aquecimento da máquina.
+
+### O S1 não busca a capacidade
+O k6 satura antes das APIs mais rápidas. Num diagnóstico com o Rust a 45 mil req/s, ele registrou p99 de 43 ms, enquanto um segundo k6, ao mesmo tempo e na mesma API, registrou 0,3 ms. Por isso o S1 roda a 10 mil req/s, em que o k6 tem folga, e compara a CPU gasta por requisição.
+
+### O gerador e o banco também são vigiados
+Acima de 60% da CPU dele, o k6 já atrasa as próprias medidas. Na busca, essa taxa é recusada, e a capacidade sai marcada como limite do gerador. Nas rodadas, o mesmo motivo descarta a medida. A capacidade também sai marcada se o Postgres passar de 80% da CPU dele. O limite de 60% veio de testes no Windows e precisa ser conferido no Linux.
+
+Se o banco for o limite, o número não vai para a comparação: o Postgres recebe mais CPU, e todas as stacks são medidas de novo.
+
+### Compiladas e JIT ficam no mesmo gráfico
+A pergunta do projeto é qual stack escolher, e quem escolhe compara Go com Node. Separar em rankings esconderia a resposta. Os gráficos identificam o tipo de execução, para também dar para comparar só as compiladas entre si. O aquecimento de 60 s evita medir o JIT ainda frio; o custo da partida é assunto do S7.
+
+### Requisição perdida conta como erro
+Antes, uma única perda reprovava a taxa, uma regra mais dura que o SLO publicado. Agora as perdas entram no limite de 0,1% de erros. O k6 também tem mais clientes simultâneos nas taxas baixas, para uma pausa curta da API não virar perda. Aumentar esse número em todas as taxas piorou a medida: a 30 mil req/s, o p99 do Rust foi de 30 para 153 ms.
+
+### O custo é relativo
+Na nuvem, 2 vCPUs costumam ser os dois threads de um núcleo físico. Aqui são dois núcleos inteiros. Um valor em reais sairia otimista, então só se publica a comparação entre as stacks.

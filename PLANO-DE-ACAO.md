@@ -25,7 +25,8 @@ O projeto é feito em dupla, no tempo livre: sem prazos, sem horas e sem reuniõ
 4. **Revisão não trava.** O código pode entrar antes de o outro revisar. Só precisa estar revisado antes das rodadas finais.
 5. **Uma entrega por vez.** Ideia nova vai para a lista no fim do documento.
 6. **Todo comando fica no `Makefile`.** Quem cria um script já inclui o alvo, e o CI usa os mesmos comandos.
-7. **Post só do que está pronto.** Nada de anunciar o que ainda vai ser feito.
+7. **Ordem sugerida para o Marco:** revisar o Rust, gráficos e site, Python e Java, e por último o Zig. A revisão, os gráficos e o site fecham a Entrega 1; as APIs novas são das próximas.
+8. **Post só do que está pronto.** Nada de anunciar o que ainda vai ser feito.
 
 ---
 
@@ -75,7 +76,7 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 **Igor**
 - [x] Go: base do projeto, `/health` e extrato
 - [x] Rust, com Axum e SQLx
-- [ ] Revisar Node e Bun
+- [x] Revisar Node e Bun
 
 **Marco**
 - [x] Go: transações e login
@@ -93,15 +94,20 @@ O código das stacks fica congelado durante as rodadas.
 
 **Igor**
 - [x] `make ensaio` com as quatro stacks
-- [ ] Validar a medição no Linux só com o Go: 5 rodadas próximas entre si e sem perdas a 90% da capacidade
-- [ ] Executar as rodadas e refazer as inválidas
+- [x] Corrigir a medição: capacidade com 3 repetições, mesma taxa para todas e S1 em taxa fixa
+- [ ] No Linux, fixar a frequência da CPU e manter os processos do sistema fora dos núcleos da API
+- [ ] Conferir no Linux o limite de 60% de CPU do k6, com um segundo k6 medindo em paralelo
+- [ ] Descobrir por que o Go forma fila no S2 com CPU sobrando (24 mil req/s, no Windows)
+- [ ] Validar a medição só com o Go: buscas e rodadas próximas entre si
+- [ ] Executar as rodadas com `make medir STACKS="go rust node bun"` e refazer as inválidas
 - [ ] Analisar o S5
 
 **Marco**
+- [ ] Conferir se alguma capacidade saiu como "limite do banco". Se sair, dar mais CPU ao Postgres e medir todas de novo
 - [ ] Validar cada rodada: CPU do k6, `dropped_iterations`, consistência e dispersão
 - [ ] Analisar S1 e S2
 
-**Pronto quando:** cada stack tiver 5 rodadas válidas por cenário, com `metadata.json`.
+**Pronto quando:** cada stack tiver 3 buscas (menos no S1) e 5 rodadas válidas por cenário, com `metadata.json`.
 
 ## 1.5 Publicação
 
@@ -111,7 +117,7 @@ O código das stacks fica congelado durante as rodadas.
 - [ ] Conferir os números do site e do post
 
 **Marco**
-- [ ] Gráficos: latência × vazão, boxplot e custo por milhão de requisições
+- [ ] Gráficos: latência × vazão, boxplot da capacidade e do p99, CPU por requisição e custo relativo. Identificar o tipo de execução: compilada (Go, Rust) ou JIT (Node, Bun)
 - [ ] Site no GitHub Pages
 
 **Com tudo no ar**
@@ -133,16 +139,15 @@ Em toda entrega, as stacks que aparecem no mesmo gráfico são medidas de novo j
 Python e Java nos mesmos cenários S1, S2 e S5.
 
 **Igor**
-- [ ] Python, com FastAPI e asyncpg
-- [ ] Revisar Java
+- [ ] Revisar Python e Java
 - [ ] Responder comentários e PRs da Entrega 1
 - [ ] Executar as rodadas com as seis stacks
 - [ ] Atualizar o relatório
 - [ ] Post: vale trocar Python ou Java por Go?
 
 **Marco**
+- [ ] Python, com FastAPI e asyncpg
 - [ ] Java, com Spring Boot, virtual threads e HikariCP
-- [ ] Revisar Python
 - [ ] Validar as rodadas
 - [ ] Atualizar gráficos e site
 
@@ -187,13 +192,13 @@ S6: quantas conversas simultâneas cada stack segura com 1 GB. O **LLM falso** �
 ## Entrega 5: Zig e experimentos
 
 **Igor**
-- [ ] Zig, com http.zig e pg.zig
+- [ ] Revisar Zig
 - [ ] Executar as rodadas
 - [ ] Post: Zig, onde dói
 
 **Marco**
+- [ ] Zig, com http.zig e pg.zig
 - [ ] Experimento Express × Fastify × Hono no Node
-- [ ] Revisar Zig
 - [ ] Atualizar gráficos e site
 - [ ] Artigo em inglês para o dev.to ou o Medium
 

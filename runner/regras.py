@@ -4,8 +4,11 @@ from statistics import mean, median, stdev
 
 SLO_P99_MS = 100
 SLO_ERROS = 0.001
-CPU_MAXIMA_DO_GERADOR = 0.80
-FRACAO_DA_CAPACIDADE = 0.90
+# Acima disto, o k6 já atrasa as próprias medidas, mesmo com CPU sobrando.
+CPU_MAXIMA_DO_GERADOR = 0.60
+CPU_MAXIMA_DO_BANCO = 0.80
+# Da stack mais lenta: assim, todas atendem a taxa comum com folga.
+FRACAO_DA_MENOR_CAPACIDADE = 0.70
 
 
 def extrair(metricas, duracao):
@@ -34,24 +37,39 @@ def extrair(metricas, duracao):
 
 
 def dentro_do_slo(medida):
-    """Iteração perdida também reprova: a taxa pedida não foi sustentada."""
-    return (
-        medida["requisicoes"] > 0
-        and medida["latencia_ms"]["p(99)"] < SLO_P99_MS
-        and medida["taxa_de_erros"] < SLO_ERROS
-        and medida["perdidas"] == 0
-    )
+    """Requisição perdida pelo k6 conta como erro: o cliente ficou sem resposta."""
+    if medida["requisicoes"] == 0:
+        return False
+    falhas = medida["requisicoes"] * medida["taxa_de_erros"] + medida["perdidas"]
+    pedidas = medida["requisicoes"] + medida["perdidas"]
+    return medida["latencia_ms"]["p(99)"] < SLO_P99_MS and falhas / pedidas < SLO_ERROS
 
 
 def gerador_saturado(medida, cpus_do_gerador):
     return medida["recursos"]["cpu"].get("carga", 0) > CPU_MAXIMA_DO_GERADOR * cpus_do_gerador
 
 
-def buscar_capacidade(avaliar, inicial, precisao=0.05, minima=50, maxima=200_000):
+def banco_saturado(medida, cpus_do_banco):
+    return medida["recursos"]["cpu"].get("postgres", 0) > CPU_MAXIMA_DO_BANCO * cpus_do_banco
+
+
+def taxa_comum(capacidades):
+    """Uma taxa só para todas as stacks: a única forma de comparar latência e CPU."""
+    return int(min(capacidades) * FRACAO_DA_MENOR_CAPACIDADE)
+
+
+def alternar(stacks, repeticao):
+    """Muda quem começa a cada repetição, para a temperatura não favorecer ninguém."""
+    inicio = repeticao % len(stacks)
+    return stacks[inicio:] + stacks[:inicio]
+
+
+def buscar_capacidade(avaliar, inicial, fator=2, precisao=0.05, minima=50, maxima=200_000):
     """Maior taxa aprovada por `avaliar`, ou None se nem a mínima passar.
 
-    Dobra a taxa até reprovar e depois divide o intervalo ao meio. Uma reprovação
-    é repetida uma vez, para que um soluço da máquina não derrube o resultado.
+    Multiplica a taxa por `fator` até reprovar e depois divide o intervalo ao meio.
+    Uma reprovação é repetida uma vez, para que um soluço da máquina não derrube o
+    resultado.
     """
 
     def passa(taxa):
@@ -64,12 +82,12 @@ def buscar_capacidade(avaliar, inicial, precisao=0.05, minima=50, maxima=200_000
             aprovada = taxa
             if taxa >= maxima:
                 return aprovada
-            taxa = min(taxa * 2, maxima)
+            taxa = min(int(taxa * fator), maxima)
         else:
             reprovada = taxa
             if taxa <= minima:
                 return None
-            taxa = max(taxa // 2, minima)
+            taxa = max(int(taxa / fator), minima)
     while reprovada - aprovada > aprovada * precisao:
         meio = (aprovada + reprovada) // 2
         if meio in (aprovada, reprovada):
@@ -90,30 +108,33 @@ def problemas_da_rodada(medida, cpus_do_gerador):
     problemas = []
     if medida["requisicoes"] == 0:
         problemas.append("nenhuma requisição medida")
-    if "carga" not in medida["recursos"]["cpu"]:
-        problemas.append("sem medida de CPU do gerador")
+    if not {"api", "carga"} <= medida["recursos"]["cpu"].keys():
+        problemas.append("sem medida de CPU da API ou do gerador")
     elif gerador_saturado(medida, cpus_do_gerador):
-        problemas.append("gerador de carga acima de 80% de CPU")
+        problemas.append(f"gerador de carga acima de {CPU_MAXIMA_DO_GERADOR:.0%} de CPU")
     return problemas
+
+
+def estatisticas(valores):
+    media = mean(valores)
+    desvio = stdev(valores) if len(valores) > 1 else 0
+    return {
+        "mediana": median(valores),
+        "minimo": min(valores),
+        "maximo": max(valores),
+        "coeficiente_de_variacao": desvio / media if media else 0,
+    }
 
 
 def resumir(rodadas):
     """Mediana e dispersão entre as rodadas válidas."""
-
-    def estatisticas(valores):
-        media = mean(valores)
-        desvio = stdev(valores) if len(valores) > 1 else 0
-        return {
-            "mediana": median(valores),
-            "minimo": min(valores),
-            "maximo": max(valores),
-            "coeficiente_de_variacao": desvio / media if media else 0,
-        }
-
     return {
         "rodadas": len(rodadas),
         "dentro_do_slo": sum(r["dentro_do_slo"] for r in rodadas),
         "goodput": estatisticas([r["goodput"] for r in rodadas]),
+        "cpu_us_por_requisicao": estatisticas(
+            [r["recursos"]["cpu"]["api"] / r["vazao"] * 1_000_000 for r in rodadas]
+        ),
         "p50_ms": estatisticas([r["latencia_ms"]["med"] for r in rodadas]),
         "p95_ms": estatisticas([r["latencia_ms"]["p(95)"] for r in rodadas]),
         "p99_ms": estatisticas([r["latencia_ms"]["p(99)"] for r in rodadas]),
