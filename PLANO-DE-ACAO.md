@@ -74,7 +74,7 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 
 **Igor**
 - [x] Go: base do projeto, `/health` e extrato
-- [ ] Rust, com Axum e SQLx
+- [x] Rust, com Axum e SQLx
 - [ ] Revisar Node e Bun
 
 **Marco**
