@@ -85,7 +85,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 | S2 | Leitura | `GET /contas/{id}/extrato` | Driver, pool, índice | p99 | **1** |
 | S3 | Escrita concorrente | `POST /contas/{id}/transacoes` | Transação com concorrência | Goodput + consistência | 3 |
 | S4 | CPU | `POST /auth/login` (bcrypt, custo fixo) | Paralelismo de CPU | Logins/s por vCPU | 3 |
-| S5 | Mix realista | 70% leitura, 25% transações, 5% login | Comportamento geral | **Capacidade sob SLO (resultado principal)** | **1** |
+| S5 | Mix realista | 75% leitura, 25% transações | Comportamento geral | **Capacidade sob SLO (resultado principal)** | **1** |
 | S6 | Streaming de IA | `GET /assistente/stream` (SSE) | Conexões longas, espera de I/O | Conexões simultâneas por GB, p99 do 1º token | 4 |
 | S7 | Partida e pegada | (sem carga) | Serverless e autoscaling | Tempo até a 1ª resposta, RAM ociosa, tamanho da imagem | 3 |
 | S8 | Saturação | S5 a 150% da capacidade | Falha rápida, fila ou queda | Erros, latência, tempo de recuperação | 3 |

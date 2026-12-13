@@ -42,7 +42,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 | S2 | Leitura | Extrato de conta no banco de dados | **1** |
 | S3 | Escrita concorrente | Transações simultâneas, com checagem de saldo | 3 |
 | S4 | CPU | Login com bcrypt | 3 |
-| S5 | Mix realista | 70% leitura, 25% transações e 5% login | **1** |
+| S5 | Mix realista | 75% leitura e 25% transações | **1** |
 | S6 | Streaming de IA | Conexões longas com um LLM falso | 4 |
 | S7 | Partida e pegada | Tempo até a 1ª resposta, RAM ociosa e tamanho da imagem | 3 |
 | S8 | Saturação | Comportamento a 150% da capacidade | 3 |
@@ -59,10 +59,11 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 ## Como rodar
 
-Por enquanto, dá para subir o banco com os dados do benchmark. Só é preciso ter o Docker e o Bash:
+Por enquanto, dá para subir o banco com os dados do benchmark. É preciso ter o Docker e o `make`; no Windows, também o Git:
 
 ```bash
-bash infra/banco.sh restaurar
+make                  # lista todos os comandos
+make banco-restaurar  # cria o banco ou volta ao estado inicial
 ```
 
 O contrato da API está em [spec/](spec/README.md), as condições iguais para todas as stacks em [docs/equidade.md](docs/equidade.md) e os motivos de cada escolha em [docs/decisoes.md](docs/decisoes.md).

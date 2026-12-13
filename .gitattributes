@@ -1,6 +1,2 @@
-* text=auto
-# Scripts rodam em Linux e dentro de containers: sempre LF.
-*.sh   text eol=lf
-*.sql  text eol=lf
-*.yaml text eol=lf
-*.yml  text eol=lf
+# Scripts e fontes rodam em Linux e dentro de containers: LF em todo o projeto.
+* text=auto eol=lf

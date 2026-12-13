@@ -24,7 +24,8 @@ O projeto é feito em dupla, no tempo livre: sem prazos, sem horas e sem reuniõ
 3. **Decisões ficam no repositório.** Quem está implementando decide e registra. Se o outro discordar, conversam por mensagem, issue ou PR.
 4. **Revisão não trava.** O código pode entrar antes de o outro revisar. Só precisa estar revisado antes das rodadas finais.
 5. **Uma entrega por vez.** Ideia nova vai para a lista no fim do documento.
-6. **Post só do que está pronto.** Nada de anunciar o que ainda vai ser feito.
+6. **Todo comando fica no `Makefile`.** Quem cria um script já inclui o alvo, e o CI usa os mesmos comandos.
+7. **Post só do que está pronto.** Nada de anunciar o que ainda vai ser feito.
 
 ---
 
@@ -37,7 +38,7 @@ As etapas indicam uma ordem natural, não uma fila. Só duas dependências são 
 - **As APIs dependem da spec e do schema.** Por isso, comecem por eles.
 - **As rodadas finais dependem da medição validada com o Go.** As outras stacks podem ser escritas antes disso.
 
-O S5 mistura leitura, transações e login. Por isso, as quatro stacks já implementam esses endpoints, mesmo sem medir S3 e S4 isolados.
+O S5 mistura 75% de leitura e 25% de transações. O login só é medido no S4, na Entrega 3, mas as quatro stacks já o implementam para cumprir o contrato completo.
 
 ## 1.1 Base
 
@@ -54,7 +55,7 @@ O S5 mistura leitura, transações e login. Por isso, as quatro stacks já imple
 
 ## 1.2 Medição
 
-**Antes de começar:** fechar o login no S5 e os núcleos da API, em [docs/decisoes.md](docs/decisoes.md).
+**Antes de começar:** definir os núcleos da API, em [docs/decisoes.md](docs/decisoes.md).
 
 **Igor**
 - [ ] Scripts k6 de S1, S2 e S5, em modelo aberto

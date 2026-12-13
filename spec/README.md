@@ -4,11 +4,9 @@ O que toda implementação precisa cumprir. O formato das requisições e respos
 
 ## Banco de dados
 
-Só é preciso ter o Docker. No Windows, use o Git Bash ou o WSL.
-
 ```bash
-bash infra/banco.sh restaurar     # cria ou volta ao estado inicial
-bash infra/banco.sh consistencia  # confere saldos e limites
+make banco-restaurar     # cria ou volta ao estado inicial
+make banco-consistencia  # confere saldos e limites
 ```
 
 | Item | Valor |
