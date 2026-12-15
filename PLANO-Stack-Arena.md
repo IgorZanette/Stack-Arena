@@ -187,8 +187,8 @@ O projeto sai em partes. Cada entrega termina publicada, com resultados, site e 
 
 **Divisão sugerida** (qualquer um pode pegar qualquer tarefa):
 
-- **Igor:** Rust + runner e k6.
-- **Marco:** Node, Bun, Python, Java, Zig + compose, observabilidade e site.
+- **Igor:** Rust, Python, Java, Zig + runner e k6.
+- **Marco:** Node, Bun + compose, observabilidade e site, e a revisão de Python, Java e Zig.
 - **Go:** em dupla, por ser a referência.
 
 Não há prazos nem reuniões: cada um avança no próprio ritmo. As tarefas estão em [PLANO-DE-ACAO.md](PLANO-DE-ACAO.md).

@@ -1,3 +1,8 @@
 __pycache__/
 target/
 node_modules/
+.ruff_cache/
+.mypy_cache/
+.zig-cache/
+zig-out/
+zig-pkg/

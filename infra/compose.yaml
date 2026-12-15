@@ -57,6 +57,21 @@ services:
     profiles: [bun]
     build: ../impls/bun
 
+  api-python:
+    <<: *api
+    profiles: [python]
+    build: ../impls/python
+
+  api-java:
+    <<: *api
+    profiles: [java]
+    build: ../impls/java
+
+  api-zig:
+    <<: *api
+    profiles: [zig]
+    build: ../impls/zig
+
   # Testes, iguais para todas as stacks.
   contrato:
     profiles: [testes]

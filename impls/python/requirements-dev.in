@@ -1,0 +1,5 @@
+# Só para conferir o código na construção da imagem: make python-travar
+-c requirements.txt
+ruff
+mypy
+asyncpg-stubs

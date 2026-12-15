@@ -1,0 +1,17 @@
+.{
+    .name = .api,
+    .version = "0.0.1",
+    .dependencies = .{
+        .httpz = .{
+            .url = "git+https://github.com/karlseguin/http.zig#f9ee9988b066a57b8dc4721608792118ae9f9901",
+            .hash = "httpz-0.0.0-PNVzrMzmCQDHFmxiWh8u5GoGs7hdt9rvnE92QCQBZmNj",
+        },
+        .pg = .{
+            .url = "git+https://github.com/karlseguin/pg.zig#59e71ce87238b29a67b897e553d2b97db2cea75c",
+            .hash = "pg-0.0.0-Wp_7ge14BwBOMOyvr9KuSEvtpuV_NcASU5B3t-zxVa0G",
+        },
+    },
+    .minimum_zig_version = "0.17.1",
+    .paths = .{""},
+    .fingerprint = 0xad05d80f2a4dd038,
+}

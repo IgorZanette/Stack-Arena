@@ -38,4 +38,12 @@ Estáveis em 13/12/2026. Cada implementação fixa as suas em lockfile e na tag 
 | Node | 26.15.0 LTS | Fastify 5.12.9, pg 8.23.1 |
 | Bun | 1.4.5 | Hono 5.0.2 |
 
-As versões de Python, Java e Zig serão fixadas na entrega de cada uma.
+## Versões de Python, Java e Zig
+
+Estáveis em 15/12/2026. Valem para as entregas em que essas stacks são medidas, salvo atualização, que leva todas as stacks do gráfico a serem medidas de novo.
+
+| Stack | Runtime | Bibliotecas |
+|---|---|---|
+| Python | 3.15.3 | FastAPI 0.168.1, uvicorn 0.57.0, asyncpg 0.32.0, bcrypt 5.1.0 |
+| Java | Temurin 25.0.5 | Spring Boot 4.2.0, HikariCP 7.1.0, pgjdbc 42.7.15, bcrypt 0.10.2 (at.favre) |
+| Zig | 0.17.1 | http.zig e pg.zig, fixados por commit no `build.zig.zon` |

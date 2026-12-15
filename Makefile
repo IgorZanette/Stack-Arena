@@ -24,6 +24,9 @@ STACKS ?=
 CENARIOS ?=
 PASTA ?=
 
+# Plataforma da imagem, e não a da máquina que trava as dependências do Python.
+PYTHON_TRAVAR = --python-version 3.15 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-header -q
+
 COMPOSE := docker compose -f infra/compose.yaml
 MEDICAO := docker compose --env-file infra/nucleos.env -f infra/compose.yaml -f infra/compose.medicao.yaml
 MEDIR := PYTHONUTF8=1 BASH_DO_PROJETO="$(SHELL)" $(PYTHON) runner/medir.py \
@@ -96,6 +99,11 @@ runner-testar: ## testes das regras da medição
 	@$(PYTHON) -m unittest discover -s runner
 
 ##@ Ambiente
+
+.PHONY: python-travar
+python-travar: ## atualiza as dependências travadas, com hashes, do Python
+	cd impls/python && uv pip compile requirements.in $(PYTHON_TRAVAR) -o requirements.txt
+	cd impls/python && uv pip compile requirements-dev.in $(PYTHON_TRAVAR) -o requirements-dev.txt
 
 .PHONY: editor-preparar
 editor-preparar: ## instala os tipos de Node e Bun, para o editor não acusar erros falsos

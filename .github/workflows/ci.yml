@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        stack: [go, rust, node, bun]
+        stack: [go, rust, node, bun, python, java, zig]
     steps:
       - uses: actions/checkout@v7
       - name: Contrato, concorrência e consistência

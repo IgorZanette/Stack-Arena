@@ -2,7 +2,7 @@
 
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento, ainda sem resultados.** As APIs em Go, Rust, Node.js e Bun e a esteira de medição estão prontas. Falta a medição oficial, em Linux nativo. Java, Python e Zig entram nas próximas entregas.
+> **Status: em desenvolvimento, ainda sem resultados.** As APIs das sete stacks e a esteira de medição estão prontas. Falta a medição oficial, em Linux nativo. A Entrega 1 mede Go, Rust, Node.js e Bun; Java, Python e Zig entram nas medições das próximas entregas.
 
 ## A pergunta
 
@@ -24,11 +24,11 @@ O runner mede uma stack por vez: restaura o banco, sobe e aquece a API, aplica a
 |---|---|---|---|
 | Go | `net/http` + pgx | **1** | Pronta |
 | Rust | Axum + SQLx | **1** | Pronta |
-| Java | Spring Boot com virtual threads + HikariCP | 2 | Planejada |
+| Java | Spring Boot com virtual threads + HikariCP | 2 | Pronta |
 | Node.js | Fastify + `pg` | **1** | Pronta |
 | Bun | Hono + `Bun.sql` | **1** | Pronta |
-| Python | FastAPI + asyncpg | 2 | Planejada |
-| Zig | http.zig + pg.zig | 5 | Planejada |
+| Python | FastAPI + asyncpg | 2 | Pronta |
+| Zig | http.zig + pg.zig | 5 | Pronta |
 
 O Go é a referência: a medição é validada com ele antes de rodar com as outras.
 
@@ -59,7 +59,7 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 
 ## Como rodar
 
-Dá para subir e testar as APIs em Go, Rust, Node.js e Bun. É preciso ter Docker e `make`, além do Git no Windows. O `make ensaio` também usa Python 3.
+Dá para subir e testar as APIs de todas as stacks. É preciso ter Docker e `make`, além do Git no Windows. O `make ensaio` também usa Python 3.
 
 ```bash
 make                  # lista todos os comandos
