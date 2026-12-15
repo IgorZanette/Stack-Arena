@@ -17,6 +17,12 @@ services:
   api-python: *medicao
   api-java: *medicao
   api-zig: *medicao
+  api-node-express: *medicao
+  api-node-hono: *medicao
+
+  llm:
+    cpuset: ${CPUS_LLM}
+    mem_limit: 2g
 
   postgres:
     cpuset: ${CPUS_POSTGRES}
@@ -65,6 +71,10 @@ services:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
     environment:
       DATA_SOURCE_NAME: postgres://arena:arena@postgres:5432/postgres?sslmode=disable
+    # Marcado como obsoleto, mas ainda é o único jeito de ver a espera por lock.
+    command: [--extend.query-path=/etc/postgres-exporter/consultas.yaml]
+    volumes:
+      - ./observabilidade/postgres-consultas.yaml:/etc/postgres-exporter/consultas.yaml:ro
     depends_on:
       postgres:
         condition: service_healthy

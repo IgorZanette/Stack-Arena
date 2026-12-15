@@ -12,6 +12,7 @@ make api-testar STACK=rust
 | `src/main.rs` | Configuração, pool, runtime e encerramento |
 | `src/api.rs` | Rotas, leitura do corpo e erros do contrato |
 | `src/banco.rs` | SQL de referência e transação |
+| `src/assistente.rs` | Repasse do streaming do LLM (S6) |
 | `src/modelos.rs` | Formatos do JSON e validação |
 
 ## Escolhas
@@ -23,5 +24,6 @@ make api-testar STACK=rust
 - **SQL sem as macros do SQLx.** Elas conferem os comandos na compilação, mas exigem um banco no ar ou arquivos gerados. Aqui, quem confere são os testes de contrato.
 - **Imagem com glibc.** O alocador do musl é bem mais lento com várias threads.
 - **Compilação com LTO e uma só unidade de código**: demora mais para compilar e otimiza melhor.
+- **Streaming com reqwest**: o corpo do LLM vira o corpo da resposta (`Body::from_stream`), e o hyper envia cada pedaço quando ele chega.
 
 O `cargo fmt` e o `clippy` rodam na construção da imagem, e qualquer aviso interrompe o build.

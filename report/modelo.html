@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stack-Arena: resultados</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --series-1: #257de0;
+  --deemph: #c2c2c2;
+  --warning: #fbb315;
+  --border: rgba(11, 11, 11, 0.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --series-1: #338ced;
+    --deemph: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --series-1: #338ced;
+  --deemph: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--text-primary);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+h1 { font-size: 28px; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 48px 0 4px; }
+h3 { font-size: 15px; margin: 0; }
+p { margin: 0 0 8px; }
+a { color: inherit; }
+.secundario { color: var(--text-secondary); }
+.pequeno { font-size: 13px; }
+button, select {
+  font: inherit; font-size: 14px; color: var(--text-primary);
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+}
+button:focus-visible, select:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--series-1); outline-offset: 2px;
+}
+.aviso {
+  display: flex; gap: 10px; align-items: center; margin: 20px 0 0; padding: 10px 14px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+}
+.aviso svg { flex: none; }
+.filtros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 24px 0 0; }
+.segmentos { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmentos button { border: 0; border-radius: 0; background: transparent; }
+.segmentos button + button { border-left: 1px solid var(--border); }
+.segmentos button[aria-pressed="true"] { background: var(--grid); font-weight: 600; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; margin-top: 16px; }
+figure {
+  margin: 16px 0 0; padding: 16px 18px 12px;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+}
+.grade figure { margin: 0; }
+figcaption { margin-bottom: 8px; }
+.grafico { position: relative; width: 100%; }
+.grafico svg { display: block; width: 100%; overflow: visible; }
+.grafico text { font-size: 12px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.grafico text.nome { fill: var(--text-primary); font-size: 13px; }
+.grafico text.valor { fill: var(--text-primary); }
+.linha-hover:hover rect.barra, .linha-hover:focus rect.barra { opacity: 0.85; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.chave { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
+.vazio { color: var(--text-secondary); padding: 12px 0; }
+details { margin-top: 8px; font-size: 13px; }
+summary { cursor: pointer; color: var(--text-secondary); }
+table { border-collapse: collapse; margin-top: 8px; width: 100%; }
+th, td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--grid); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.dica {
+  position: absolute; pointer-events: none; z-index: 2; min-width: 140px; max-width: 280px;
+  padding: 8px 10px; font-size: 13px; line-height: 1.4;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+.dica strong { font-size: 15px; }
+.dica .linha { display: flex; align-items: center; gap: 6px; }
+footer { margin-top: 56px; font-size: 13px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+  <header>
+    <div>
+      <h1>Stack-Arena</h1>
+      <p>A mesma API de um banco digital fictício em sete stacks, cada uma com 2 vCPUs, 1 GB de RAM e 20 conexões com o banco.</p>
+      <p class="secundario pequeno" id="meta"></p>
+    </div>
+    <button type="button" id="tema" aria-label="Alternar tema claro e escuro">Tema</button>
+  </header>
+  <div id="aviso"></div>
+
+  <div class="filtros" role="group" aria-label="Stacks comparadas">
+    <span class="secundario pequeno">Stacks comparadas</span>
+    <div class="segmentos" id="filtro-grupo"></div>
+  </div>
+
+  <section>
+    <h2>Capacidade no mix realista (S5)</h2>
+    <p class="secundario">Maior taxa que cada stack atende dentro do SLO: p99 abaixo de 100 ms e menos de 0,1% de erros, com 75% de extratos e 25% de transações. Mediana de 3 buscas; a linha fina vai da menor à maior.</p>
+    <div id="capacidade-s5"></div>
+  </section>
+
+  <section>
+    <h2>Capacidade nos outros cenários</h2>
+    <p class="secundario">Cada cenário isola uma parte do trabalho. As escalas são diferentes: compare as stacks dentro de cada gráfico.</p>
+    <div class="grade" id="capacidade-outros"></div>
+  </section>
+
+  <section>
+    <h2>Todas sob a mesma carga</h2>
+    <p class="secundario" id="taxa-comum-texto"></p>
+    <div class="filtros" role="group" aria-label="Cenário">
+      <span class="secundario pequeno">Cenário</span>
+      <div class="segmentos" id="filtro-taxa-comum"></div>
+    </div>
+    <div class="grade" id="taxa-comum"></div>
+  </section>
+
+  <section>
+    <h2>Latência conforme a carga</h2>
+    <p class="secundario">Todas as taxas testadas nas buscas da capacidade. Escala logarítmica: cada linha da grade é 10 vezes a anterior.</p>
+    <div class="filtros">
+      <div class="segmentos" id="filtro-curva" role="group" aria-label="Cenário"></div>
+      <label class="secundario pequeno">Destaque <select id="destaque"></select></label>
+    </div>
+    <div id="curva"></div>
+  </section>
+
+  <section>
+    <h2>Acima da capacidade (S8)</h2>
+    <p class="secundario">A carga passa para 150% da capacidade de cada stack no S5 por 60 s e volta a 50%. Mostra quanto ela ainda entrega na sobrecarga e quanto tempo leva para voltar ao SLO.</p>
+    <div class="grade" id="saturacao"></div>
+  </section>
+
+  <section>
+    <h2>Partida e pegada (S7)</h2>
+    <p class="secundario">Sem carga. Pesa em serverless e em autoscaling, onde a API sobe e desce o tempo todo. Mediana de 3 partidas.</p>
+    <div class="grade" id="partida"></div>
+  </section>
+
+  <section id="secao-experimentos" hidden>
+    <h2>Experimento: Express × Fastify × Hono</h2>
+    <p class="secundario">O mesmo Node, o mesmo driver e o mesmo código fora das rotas; só o framework muda. As três versões foram medidas lado a lado, no fim da medição, e não entram nos gráficos acima. Fastify é a versão do Node usada no resto da página.</p>
+    <div class="grade" id="experimentos"></div>
+  </section>
+
+  <footer>
+    <p>Como foi medido, o que os números não dizem e os dados brutos: <a href="https://github.com/IgorZanette/Stack-Arena/blob/main/docs/metodologia.md">metodologia</a> e <a href="https://github.com/IgorZanette/Stack-Arena">repositório</a>.</p>
+    <p>Diferenças menores que a variação entre as repetições não devem ser lidas como vitória.</p>
+  </footer>
+</main>
+</div>
+
+<script>
+const DADOS = /*DADOS*/null;
+
+const CENARIOS = {
+  S1: { nome: 'Overhead', unidade: 'req/s' },
+  S2: { nome: 'Leitura', unidade: 'req/s' },
+  S3: { nome: 'Escrita concorrente', unidade: 'req/s' },
+  S4: { nome: 'Login com bcrypt', unidade: 'logins/s' },
+  S5: { nome: 'Mix realista', unidade: 'req/s' },
+  S6: { nome: 'Streaming de IA', unidade: 'conversas' },
+};
+const SLO = { S4: 500, S6: 1100 };
+// Como o código roda. O CPython 3.15 tem um JIT experimental, desligado por padrão.
+const EXECUCAO = { go: 'compilada', rust: 'compilada', zig: 'compilada', node: 'JIT', bun: 'JIT', java: 'JIT', python: 'interpretada', 'node-express': 'JIT', 'node-hono': 'JIT' };
+const POR_EXECUCAO = {
+  compiladas: DADOS.stacks.filter((s) => EXECUCAO[s] === 'compilada'),
+  jit: DADOS.stacks.filter((s) => EXECUCAO[s] === 'JIT'),
+};
+const MIB = 2 ** 20;
+const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const SIMULADO = DADOS.meta.simulado;
+
+const estado = { grupo: 'todas', taxaComum: 'S5', curva: 'S5', destaque: DADOS.stacks.includes('go') ? 'go' : DADOS.stacks[0] };
+
+// --- Utilidades ------------------------------------------------------------
+
+/** Cria um elemento HTML. Textos sempre como nós de texto: os nomes vêm de arquivos. */
+function el(tag, atributos = {}, ...filhos) {
+  const elemento = document.createElement(tag);
+  for (const [nome, valor] of Object.entries(atributos)) {
+    if (nome === 'texto') elemento.textContent = valor;
+    else if (nome.startsWith('on')) elemento.addEventListener(nome.slice(2), valor);
+    else elemento.setAttribute(nome, valor);
+  }
+  for (const filho of filhos) if (filho != null) elemento.append(filho);
+  return elemento;
+}
+
+function svg(tag, atributos = {}, texto) {
+  const elemento = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [nome, valor] of Object.entries(atributos)) elemento.setAttribute(nome, valor);
+  if (texto != null) elemento.textContent = texto;
+  return elemento;
+}
+
+const formatar = (valor) => (valor >= 100 ? numero.format(valor) : decimal.format(valor));
+const nome = (stack) => DADOS.nomes[stack];
+const stacksDoGrupo = () => DADOS.grupos[estado.grupo] || POR_EXECUCAO[estado.grupo] || DADOS.stacks;
+/** Os grupos por execução não têm taxa comum própria: usam a de todas. */
+const grupoDaTaxaComum = (cenario) => (DADOS.taxa_comum[cenario]?.[estado.grupo] ? estado.grupo : 'todas');
+
+/** Limite do eixo: um número redondo acima do maior valor, e os ticks até ele. */
+function escala(maximo, quantos = 4) {
+  if (!(maximo > 0)) return { maximo: 1, ticks: [0, 1] };
+  const bruto = maximo / quantos;
+  const potencia = 10 ** Math.floor(Math.log10(bruto));
+  const passo = [1, 2, 2.5, 5, 10].map((m) => m * potencia).find((p) => p >= bruto);
+  const topo = Math.ceil(maximo / passo) * passo;
+  const ticks = [];
+  for (let t = 0; t <= topo + passo / 2; t += passo) ticks.push(t);
+  return { maximo: topo, ticks };
+}
+
+function compacto(valor) {
+  if (valor >= 1e6) return `${decimal.format(valor / 1e6)} mi`;
+  if (valor >= 10000) return `${numero.format(valor / 1000)} mil`;
+  return numero.format(valor);
+}
+
+// --- Dica (tooltip) --------------------------------------------------------
+
+function mostrarDica(container, x, y, montar) {
+  let dica = container.querySelector('.dica');
+  if (!dica) {
+    dica = el('div', { class: 'dica', role: 'status' });
+    container.append(dica);
+  }
+  dica.replaceChildren();
+  montar(dica);
+  const largura = container.clientWidth;
+  dica.style.left = `${Math.min(Math.max(x + 12, 0), largura - dica.offsetWidth)}px`;
+  dica.style.top = `${Math.max(y - dica.offsetHeight - 8, 0)}px`;
+  dica.hidden = false;
+}
+
+function esconderDica(container) {
+  const dica = container.querySelector('.dica');
+  if (dica) dica.hidden = true;
+}
+
+// --- Cartão de gráfico -----------------------------------------------------
+
+function cartao(titulo, subtitulo) {
+  const grafico = el('div', { class: 'grafico' });
+  const legenda = el('div', { class: 'legenda' });
+  const tabela = el('details', {}, el('summary', { texto: 'Ver tabela' }));
+  const figura = el(
+    'figure',
+    {},
+    el(
+      'figcaption',
+      {},
+      el('h3', { texto: titulo }),
+      el('p', { class: 'secundario pequeno', texto: subtitulo + (SIMULADO ? ' Dados simulados.' : '') }),
+    ),
+    legenda,
+    grafico,
+    tabela,
+  );
+  return { figura, grafico, legenda, tabela };
+}
+
+function preencherTabela(detalhes, cabecalho, linhas) {
+  detalhes.querySelector('table')?.remove();
+  const tabela = el('table');
+  tabela.append(el('tr', {}, ...cabecalho.map(([texto, numerica]) => el('th', { class: numerica ? 'num' : '', texto }))));
+  for (const linha of linhas) {
+    tabela.append(el('tr', {}, ...linha.map((celula, i) => el('td', { class: cabecalho[i][1] ? 'num' : '', texto: celula }))));
+  }
+  detalhes.append(tabela);
+}
+
+// --- Barras horizontais ----------------------------------------------------
+
+/**
+ * Uma série, uma cor. `linhas`: { stack, mediana, minimo, maximo, prefixo, nota, vazio }.
+ * `vazio` é o texto de uma stack sem valor (não medida, desclassificada).
+ */
+function barras(destino, { titulo, subtitulo, unidade, melhor = 'maior', linhas, valor = (v) => v, nomes = DADOS.nomes }) {
+  const nome = (stack) => nomes[stack];
+  const { figura, grafico, tabela } = cartao(titulo, subtitulo);
+  destino.append(figura);
+  if (!linhas.length) {
+    grafico.append(el('p', { class: 'vazio', texto: 'Ainda não medido.' }));
+    tabela.remove();
+    return;
+  }
+  const comValor = linhas.filter((l) => !l.vazio);
+  comValor.sort((a, b) => (melhor === 'maior' ? b.mediana - a.mediana : a.mediana - b.mediana));
+  const ordenadas = [...comValor, ...linhas.filter((l) => l.vazio)];
+
+  const desenhar = () => {
+    grafico.replaceChildren();
+    const largura = Math.max(grafico.clientWidth, 280);
+    const esquerda = 72;
+    const direita = 84;
+    const linhaAltura = 32;
+    const barra = 20;
+    const topo = 4;
+    const alturaPlot = ordenadas.length * linhaAltura;
+    const altura = topo + alturaPlot + 24;
+    const { maximo, ticks } = escala(Math.max(...comValor.map((l) => valor(l.maximo ?? l.mediana)), 0), largura < 400 ? 3 : 4);
+    // `escalado` recebe valores já na unidade do eixo, como os ticks; `x`, os dados brutos.
+    const escalado = (v) => esquerda + (v / maximo) * (largura - esquerda - direita);
+    const x = (v) => escalado(valor(v));
+    const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'list', 'aria-label': titulo });
+
+    for (const t of ticks) {
+      desenho.append(svg('line', { x1: escalado(t), x2: escalado(t), y1: topo, y2: topo + alturaPlot, stroke: t === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { x: escalado(t), y: altura - 6, 'text-anchor': 'middle' }, compacto(t)));
+    }
+
+    ordenadas.forEach((linha, i) => {
+      const y = topo + i * linhaAltura + (linhaAltura - barra) / 2;
+      const grupo = svg('g', { class: 'linha-hover', tabindex: 0, role: 'listitem' });
+      const rotulo = linha.vazio
+        ? `${nome(linha.stack)}: ${linha.vazio}`
+        : `${nome(linha.stack)}: ${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}`;
+      grupo.setAttribute('aria-label', rotulo + (linha.nota ? `. ${linha.nota}` : ''));
+      grupo.append(svg('rect', { x: 0, y: topo + i * linhaAltura, width: largura, height: linhaAltura, fill: 'transparent' }));
+      grupo.append(svg('text', { class: 'nome', x: 0, y: y + barra / 2 + 4 }, nome(linha.stack)));
+      if (linha.vazio) {
+        grupo.append(svg('text', { x: esquerda, y: y + barra / 2 + 4 }, linha.vazio));
+      } else {
+        const fim = x(linha.mediana);
+        const raio = Math.min(4, fim - esquerda);
+        grupo.append(
+          svg('path', {
+            class: 'barra',
+            d: `M${esquerda},${y}H${fim - raio}A${raio},${raio} 0 0 1 ${fim},${y + raio}V${y + barra - raio}A${raio},${raio} 0 0 1 ${fim - raio},${y + barra}H${esquerda}Z`,
+            fill: 'var(--series-1)',
+          }),
+        );
+        let ponta = fim;
+        if (linha.minimo != null && linha.maximo != null && linha.maximo > linha.minimo) {
+          const meio = y + barra / 2;
+          const [a, b] = [x(linha.minimo), x(linha.maximo)];
+          grupo.append(svg('line', { x1: a, x2: b, y1: meio, y2: meio, stroke: 'var(--text-secondary)', 'stroke-width': 1 }));
+          for (const p of [a, b]) grupo.append(svg('line', { x1: p, x2: p, y1: meio - 4, y2: meio + 4, stroke: 'var(--text-secondary)', 'stroke-width': 1 }));
+          ponta = Math.max(fim, b);
+        }
+        grupo.append(svg('text', { class: 'valor', x: ponta + 6, y: y + barra / 2 + 4 }, `${linha.prefixo || ''}${formatar(valor(linha.mediana))}`));
+      }
+      const dica = (evento) => {
+        const caixa = grafico.getBoundingClientRect();
+        const px = evento.clientX ? evento.clientX - caixa.left : esquerda;
+        mostrarDica(grafico, px, y, (d) => {
+          if (linha.vazio) d.append(el('strong', { texto: linha.vazio }));
+          else d.append(el('strong', { texto: `${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}` }));
+          d.append(el('div', { class: 'secundario', texto: `${nome(linha.stack)}, ${EXECUCAO[linha.stack]}` }));
+          if (!linha.vazio && linha.minimo != null) {
+            d.append(el('div', { class: 'secundario', texto: `de ${formatar(valor(linha.minimo))} a ${formatar(valor(linha.maximo))}` }));
+          }
+          if (linha.nota) d.append(el('div', { texto: linha.nota }));
+        });
+      };
+      grupo.addEventListener('pointermove', dica);
+      grupo.addEventListener('focus', dica);
+      grupo.addEventListener('pointerleave', () => esconderDica(grafico));
+      grupo.addEventListener('blur', () => esconderDica(grafico));
+      desenho.append(grupo);
+    });
+    grafico.append(desenho);
+  };
+  desenhar();
+  new ResizeObserver(desenhar).observe(grafico);
+
+  preencherTabela(
+    tabela,
+    [['Stack'], ['Execução'], [`Mediana (${unidade})`, true], ['Menor', true], ['Maior', true], ['Observação']],
+    ordenadas.map((l) => [
+      nome(l.stack),
+      EXECUCAO[l.stack],
+      l.vazio ? '—' : `${l.prefixo || ''}${formatar(valor(l.mediana))}`,
+      l.vazio || l.minimo == null ? '—' : formatar(valor(l.minimo)),
+      l.vazio || l.maximo == null ? '—' : formatar(valor(l.maximo)),
+      l.vazio || l.nota || '',
+    ]),
+  );
+}
+
+/** Uma linha de barra a partir das estatísticas do runner. */
+function deEstatisticas(stack, estatisticas, extras = {}) {
+  if (!estatisticas) return { stack, vazio: 'não medida' };
+  return { stack, mediana: estatisticas.mediana, minimo: estatisticas.minimo, maximo: estatisticas.maximo, ...extras };
+}
+
+// --- Seções ----------------------------------------------------------------
+
+function capacidade(cenario, destino, { titulo, subtitulo }) {
+  const medidas = DADOS.capacidade[cenario] || {};
+  const linhas = Object.keys(medidas).length
+    ? stacksDoGrupo().map((stack) => {
+        const m = medidas[stack];
+        if (!m) return { stack, vazio: 'não medida' };
+        if (m.consistente === false) return { stack, vazio: 'desclassificada', nota: 'Os saldos não bateram depois das rodadas.' };
+        const notas = [];
+        if (m.gerador) notas.push('O gerador de carga chegou ao limite antes da API: a capacidade real é maior.');
+        if (m.banco) notas.push('O banco passou de 80% de CPU: este número não entra na comparação.');
+        return deEstatisticas(stack, m, { prefixo: m.gerador ? '≥ ' : '', nota: notas.join(' ') });
+      })
+    : [];
+  barras(destino, { titulo, subtitulo, unidade: CENARIOS[cenario].unidade, linhas });
+}
+
+function desenharCapacidade() {
+  const principal = document.getElementById('capacidade-s5');
+  principal.replaceChildren();
+  capacidade('S5', principal, { titulo: 'Requisições por segundo no SLO', subtitulo: 'Maior é melhor.' });
+
+  // Para a mesma carga, o número de máquinas é inverso à capacidade. Só a razão entre
+  // as stacks é publicada: um valor em reais dependeria da nuvem e do tipo de máquina.
+  const s5 = DADOS.capacidade.S5 || {};
+  const validas = stacksDoGrupo().filter((s) => s5[s] && s5[s].consistente !== false && !s5[s].banco);
+  const melhor = Math.max(...validas.map((s) => s5[s].mediana));
+  barras(principal, {
+    titulo: 'Custo relativo para a mesma carga',
+    subtitulo: 'Quantas vezes mais máquinas que a stack de maior capacidade no S5, entre as comparadas. Menor é melhor.',
+    unidade: '×',
+    melhor: 'menor',
+    linhas: validas.length
+      ? stacksDoGrupo().map((s) => {
+          if (!validas.includes(s)) return { stack: s, vazio: s5[s] ? 'fora da comparação' : 'não medida' };
+          const m = s5[s];
+          return {
+            stack: s,
+            mediana: melhor / m.mediana,
+            minimo: melhor / m.maximo,
+            maximo: melhor / m.minimo,
+            prefixo: m.gerador ? '≤ ' : '',
+            nota: m.gerador ? 'A capacidade foi o limite do gerador: o custo real é menor.' : '',
+          };
+        })
+      : [],
+  });
+
+  const outros = document.getElementById('capacidade-outros');
+  outros.replaceChildren();
+  capacidade('S2', outros, { titulo: 'Leitura (S2)', subtitulo: 'Extratos por segundo no SLO. Maior é melhor.' });
+  capacidade('S3', outros, { titulo: 'Escrita concorrente (S3)', subtitulo: 'Transações por segundo em 100 contas disputadas, com os saldos conferidos. Maior é melhor.' });
+  capacidade('S4', outros, { titulo: 'Login com bcrypt (S4)', subtitulo: 'Logins por segundo com p99 abaixo de 500 ms. Maior é melhor.' });
+  capacidade('S6', outros, { titulo: 'Streaming de IA (S6)', subtitulo: 'Conversas simultâneas de 1 s terminando em até 1,1 s no p99. Maior é melhor.' });
+}
+
+function desenharTaxaComum() {
+  const cenario = estado.taxaComum;
+  const destino = document.getElementById('taxa-comum');
+  destino.replaceChildren();
+  const grupo = DADOS.taxa_comum[cenario]?.[grupoDaTaxaComum(cenario)];
+  const texto = document.getElementById('taxa-comum-texto');
+  if (!grupo) {
+    texto.textContent = 'Este cenário ainda não foi medido para estas stacks.';
+    return;
+  }
+  const origem = cenario === 'S1' ? 'a taxa fixa do S1, em que o gerador tem folga' : '70% da capacidade da mais lenta do grupo';
+  texto.textContent = `Todas recebem ${numero.format(grupo.taxa)} ${CENARIOS[cenario].unidade === 'conversas' ? 'conversas por segundo' : 'requisições por segundo'}, ${origem}. Assim dá para comparar latência, CPU e memória. Mediana de 3 rodadas de 60 s.`;
+
+  const linhas = (campo) =>
+    stacksDoGrupo().map((stack) => {
+      const m = grupo.stacks[stack];
+      if (!m) return { stack, vazio: 'não medida' };
+      if (m.consistente === false) return { stack, vazio: 'desclassificada' };
+      const fora = m.dentro_do_slo < m.rodadas ? `Fora do SLO em ${m.rodadas - m.dentro_do_slo} de ${m.rodadas} rodadas.` : '';
+      return deEstatisticas(stack, m[campo], { nota: fora });
+    });
+
+  const slo = SLO[cenario] || 100;
+  barras(destino, { titulo: 'Latência p99', subtitulo: `Em ms. O SLO é ${numero.format(slo)} ms. Menor é melhor.`, unidade: 'ms', melhor: 'menor', linhas: linhas('p99_ms') });
+  if (cenario === 'S6') {
+    barras(destino, { titulo: 'Tempo até o 1º token, p99', subtitulo: 'Em ms. O LLM falso manda o primeiro em 50 ms. Menor é melhor.', unidade: 'ms', melhor: 'menor', linhas: linhas('primeiro_byte_p99_ms') });
+  }
+  barras(destino, { titulo: 'CPU por requisição', subtitulo: 'Microssegundos de CPU da API por requisição atendida. Menor é melhor.', unidade: 'µs', melhor: 'menor', linhas: linhas('cpu_us_por_requisicao') });
+  barras(destino, { titulo: 'Memória máxima', subtitulo: 'Em MiB, no pico da rodada. O limite é 1.024 MiB. Menor é melhor.', unidade: 'MiB', melhor: 'menor', linhas: linhas('memoria_maxima_bytes'), valor: (v) => v / MIB });
+}
+
+// --- Curva de latência -----------------------------------------------------
+
+function desenharCurva() {
+  const destino = document.getElementById('curva');
+  destino.replaceChildren();
+  const cenario = estado.curva;
+  const curvas = DADOS.curvas[cenario] || {};
+  const stacks = stacksDoGrupo().filter((s) => curvas[s]?.length);
+  const { figura, grafico, legenda, tabela } = cartao(
+    `p99 conforme a taxa, ${CENARIOS[cenario].nome.toLowerCase()} (${cenario})`,
+    `Em ms, escala logarítmica. A linha tracejada é o SLO; o ponto onde cada curva a cruza é a capacidade.`,
+  );
+  destino.append(figura);
+  if (!stacks.length) {
+    grafico.append(el('p', { class: 'vazio', texto: 'Ainda não medido.' }));
+    tabela.remove();
+    return;
+  }
+  const destaque = stacks.includes(estado.destaque) ? estado.destaque : stacks[0];
+  legenda.append(
+    el('span', {}, el('i', { class: 'chave', style: 'background: var(--series-1)' }), document.createTextNode(nome(destaque))),
+    el('span', {}, el('i', { class: 'chave', style: 'background: var(--deemph)' }), document.createTextNode('outras stacks')),
+  );
+  const slo = SLO[cenario] || 100;
+  const pontos = stacks.flatMap((s) => curvas[s]);
+  const yMin = 10 ** Math.floor(Math.log10(Math.max(Math.min(...pontos.map((p) => p[1])), 0.1)));
+  const yMax = 10 ** Math.ceil(Math.log10(Math.max(...pontos.map((p) => p[1]), slo * 1.5)));
+  const { maximo: xMax, ticks: xTicks } = escala(Math.max(...pontos.map((p) => p[0])), 5);
+
+  const desenhar = () => {
+    grafico.replaceChildren();
+    const largura = Math.max(grafico.clientWidth, 300);
+    const [esquerda, direita, topo, base] = [52, 72, 12, 28];
+    const altura = 320;
+    const x = (v) => esquerda + (v / xMax) * (largura - esquerda - direita);
+    const y = (v) => topo + (1 - (Math.log10(v) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin))) * (altura - topo - base);
+    const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'img', tabindex: 0, 'aria-label': `Curva de latência; use as setas para percorrer as taxas de ${nome(destaque)}` });
+
+    for (let d = yMin; d <= yMax * 1.001; d *= 10) {
+      desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(d), y2: y(d), stroke: 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { x: esquerda - 8, y: y(d) + 4, 'text-anchor': 'end' }, numero.format(d)));
+    }
+    for (const t of xTicks) desenho.append(svg('text', { x: x(t), y: altura - 8, 'text-anchor': 'middle' }, compacto(t)));
+    desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: altura - base, y2: altura - base, stroke: 'var(--axis)', 'stroke-width': 1 }));
+
+    const caminho = (serie) => serie.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a)},${y(b)}`).join('');
+    for (const s of stacks.filter((s) => s !== destaque)) {
+      desenho.append(svg('path', { d: caminho(curvas[s]), fill: 'none', stroke: 'var(--deemph)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+    // A referência fica sobre as outras e sob a série em destaque.
+    desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(slo), y2: y(slo), stroke: 'var(--text-secondary)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    desenho.append(svg('text', { x: largura - direita + 6, y: y(slo) + 4 }, `SLO ${numero.format(slo)} ms`));
+    const serie = curvas[destaque];
+    desenho.append(svg('path', { d: caminho(serie), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const [ultimoX, ultimoY] = serie[serie.length - 1];
+    desenho.append(svg('circle', { cx: x(ultimoX), cy: y(ultimoY), r: 4, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2 }));
+    desenho.append(svg('text', { class: 'nome', x: x(ultimoX) + 8, y: y(ultimoY) + 4 }, nome(destaque)));
+
+    const cruz = svg('line', { y1: topo, y2: altura - base, stroke: 'var(--axis)', 'stroke-width': 1, visibility: 'hidden' });
+    const marcador = svg('circle', { r: 4, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' });
+    desenho.append(cruz, marcador);
+    let indice = -1;
+    const mostrar = (i) => {
+      indice = Math.max(0, Math.min(serie.length - 1, i));
+      const [taxa, p99] = serie[indice];
+      for (const [atributo, valor] of [['x1', x(taxa)], ['x2', x(taxa)], ['visibility', 'visible']]) cruz.setAttribute(atributo, valor);
+      for (const [atributo, valor] of [['cx', x(taxa)], ['cy', y(p99)], ['visibility', 'visible']]) marcador.setAttribute(atributo, valor);
+      // As outras stacks testaram outras taxas: entra o ponto delas mais próximo, se estiver a até 10%.
+      const vizinhos = stacks
+        .filter((s) => s !== destaque)
+        .map((s) => [s, curvas[s].reduce((melhor, p) => (Math.abs(p[0] - taxa) < Math.abs(melhor[0] - taxa) ? p : melhor))])
+        .filter(([, p]) => Math.abs(p[0] - taxa) <= taxa * 0.1);
+      mostrarDica(grafico, x(taxa), y(p99), (d) => {
+        d.append(el('div', { class: 'secundario', texto: `${numero.format(taxa)} ${CENARIOS[cenario].unidade === 'conversas' ? 'conversas/s' : 'req/s'}` }));
+        d.append(el('div', { class: 'linha' }, el('i', { class: 'chave', style: 'background: var(--series-1)' }), el('strong', { texto: `${formatar(p99)} ms` }), el('span', { class: 'secundario', texto: nome(destaque) })));
+        for (const [s, p] of vizinhos) {
+          d.append(el('div', { class: 'linha' }, el('i', { class: 'chave', style: 'background: var(--deemph)' }), el('span', { texto: `${formatar(p[1])} ms` }), el('span', { class: 'secundario', texto: `${nome(s)}, a ${numero.format(p[0])}` })));
+        }
+      });
+    };
+    const esconder = () => {
+      cruz.setAttribute('visibility', 'hidden');
+      marcador.setAttribute('visibility', 'hidden');
+      esconderDica(grafico);
+    };
+    desenho.addEventListener('pointermove', (evento) => {
+      const caixa = desenho.getBoundingClientRect();
+      const px = ((evento.clientX - caixa.left) / caixa.width) * largura;
+      let perto = 0;
+      serie.forEach((p, i) => { if (Math.abs(x(p[0]) - px) < Math.abs(x(serie[perto][0]) - px)) perto = i; });
+      mostrar(perto);
+    });
+    desenho.addEventListener('pointerleave', esconder);
+    desenho.addEventListener('blur', esconder);
+    desenho.addEventListener('keydown', (evento) => {
+      if (evento.key === 'ArrowRight' || evento.key === 'ArrowLeft') {
+        evento.preventDefault();
+        mostrar(indice + (evento.key === 'ArrowRight' ? 1 : -1));
+      }
+    });
+    grafico.append(desenho);
+  };
+  desenhar();
+  new ResizeObserver(desenhar).observe(grafico);
+
+  preencherTabela(
+    tabela,
+    [['Stack'], ['Taxa', true], ['p99 (ms)', true], ['No SLO']],
+    stacks.flatMap((s) => curvas[s].map(([taxa, p99]) => [nome(s), numero.format(taxa), formatar(p99), p99 < slo ? 'sim' : 'não'])),
+  );
+}
+
+function desenharSaturacao() {
+  const destino = document.getElementById('saturacao');
+  destino.replaceChildren();
+  const dados = DADOS.saturacao;
+  const stacks = stacksDoGrupo();
+  const medidas = Object.keys(dados).length;
+  barras(destino, {
+    titulo: 'Vazão útil na sobrecarga',
+    subtitulo: 'Respostas certas por segundo, recebendo 150% da capacidade. Maior é melhor.',
+    unidade: 'req/s',
+    linhas: medidas
+      ? stacks.map((s) =>
+          dados[s]
+            ? deEstatisticas(s, dados[s].goodput_na_sobrecarga, {
+                nota: dados[s].sobreviveu < dados[s].rodadas ? `A API caiu em ${dados[s].rodadas - dados[s].sobreviveu} de ${dados[s].rodadas} rodadas.` : '',
+              })
+            : { stack: s, vazio: 'não medida' },
+        )
+      : [],
+  });
+  barras(destino, {
+    titulo: 'Tempo para voltar ao SLO',
+    subtitulo: 'Segundos depois de a carga cair para 50%, medidos em janelas de 5 s. Menor é melhor.',
+    unidade: 's',
+    melhor: 'menor',
+    linhas: medidas
+      ? stacks.map((s) => {
+          const m = dados[s];
+          if (!m) return { stack: s, vazio: 'não medida' };
+          if (!m.tempo_de_recuperacao_s) return { stack: s, vazio: 'não voltou em 60 s' };
+          const nota = m.voltou_ao_slo < m.rodadas ? `Voltou em ${m.voltou_ao_slo} de ${m.rodadas} rodadas.` : '';
+          return deEstatisticas(s, m.tempo_de_recuperacao_s, { nota });
+        })
+      : [],
+  });
+}
+
+function desenharPartida() {
+  const destino = document.getElementById('partida');
+  destino.replaceChildren();
+  const dados = DADOS.partida;
+  const linhas = (campo) => (Object.keys(dados).length ? stacksDoGrupo().map((s) => deEstatisticas(s, dados[s]?.[campo])) : []);
+  barras(destino, { titulo: 'Tempo até a 1ª resposta', subtitulo: 'Em ms, do início do processo ao primeiro /health, com as 20 conexões abertas. Menor é melhor.', unidade: 'ms', melhor: 'menor', linhas: linhas('tempo_ate_1a_resposta_ms') });
+  barras(destino, { titulo: 'Memória ociosa', subtitulo: 'Em MiB, 10 s depois da partida, sem carga. Menor é melhor.', unidade: 'MiB', melhor: 'menor', linhas: linhas('memoria_ociosa_bytes'), valor: (v) => v / MIB });
+  barras(destino, {
+    titulo: 'Tamanho da imagem',
+    subtitulo: 'Em MB, descompactada. Menor é melhor.',
+    unidade: 'MB',
+    melhor: 'menor',
+    linhas: Object.keys(dados).length ? stacksDoGrupo().map((s) => (dados[s] ? { stack: s, mediana: dados[s].imagem_bytes } : { stack: s, vazio: 'não medida' })) : [],
+    valor: (v) => v / 1e6,
+  });
+}
+
+function desenharExperimentos() {
+  const experimento = DADOS.experimentos?.['frameworks-node'];
+  const secao = document.getElementById('secao-experimentos');
+  secao.hidden = !experimento;
+  if (!experimento) return;
+  const destino = document.getElementById('experimentos');
+  destino.replaceChildren();
+  const { stacks, nomes } = experimento;
+  const comuns = { nomes, unidade: 'req/s' };
+  const capacidadeDe = (cenario) =>
+    experimento.capacidade[cenario]
+      ? stacks.map((s) => {
+          const m = experimento.capacidade[cenario][s];
+          if (!m) return { stack: s, vazio: 'não medida' };
+          if (m.consistente === false) return { stack: s, vazio: 'desclassificada' };
+          return deEstatisticas(s, m, { prefixo: m.gerador ? '≥ ' : '' });
+        })
+      : [];
+  const s1 = experimento.taxa_comum.S1?.todas;
+  barras(destino, {
+    ...comuns,
+    titulo: 'CPU por requisição, sem banco (S1)',
+    subtitulo: s1 ? `Microssegundos de CPU a ${numero.format(s1.taxa)} req/s: o custo do próprio framework. Menor é melhor.` : 'Menor é melhor.',
+    unidade: 'µs',
+    melhor: 'menor',
+    linhas: s1 ? stacks.map((s) => deEstatisticas(s, s1.stacks[s]?.cpu_us_por_requisicao)) : [],
+  });
+  barras(destino, { ...comuns, titulo: 'Capacidade na leitura (S2)', subtitulo: 'Extratos por segundo no SLO. Maior é melhor.', linhas: capacidadeDe('S2') });
+  barras(destino, { ...comuns, titulo: 'Capacidade no mix realista (S5)', subtitulo: 'Requisições por segundo no SLO. Maior é melhor.', linhas: capacidadeDe('S5') });
+}
+
+// --- Filtros e página ------------------------------------------------------
+
+function segmentos(id, opcoes, atual, aoEscolher) {
+  const caixa = document.getElementById(id);
+  caixa.replaceChildren();
+  for (const [valor, texto] of opcoes) {
+    caixa.append(
+      el('button', { type: 'button', 'aria-pressed': String(valor === atual), texto, onclick: () => aoEscolher(valor) }),
+    );
+  }
+}
+
+function desenharTudo() {
+  const grupos = [
+    ...Object.keys(DADOS.grupos).map((g) => [
+      g,
+      g === 'todas' ? `Todas (${DADOS.grupos[g].length})` : `${g.replace('entrega-', 'Entrega ')}: ${DADOS.grupos[g].map(nome).join(', ')}`,
+    ]),
+    ...Object.entries(POR_EXECUCAO)
+      .filter(([, membros]) => membros.length > 1)
+      .map(([g, membros]) => [g, `${g === 'jit' ? 'Com JIT' : 'Compiladas'}: ${membros.map(nome).join(', ')}`]),
+  ];
+  segmentos('filtro-grupo', grupos, estado.grupo, (g) => { estado.grupo = g; desenharTudo(); });
+  const comuns = Object.keys(CENARIOS).filter((c) => DADOS.taxa_comum[c]);
+  segmentos('filtro-taxa-comum', comuns.map((c) => [c, `${c} ${CENARIOS[c].nome.toLowerCase()}`]), estado.taxaComum, (c) => { estado.taxaComum = c; desenharTudo(); });
+  const curvas = Object.keys(CENARIOS).filter((c) => DADOS.curvas[c]);
+  segmentos('filtro-curva', curvas.map((c) => [c, c]), estado.curva, (c) => { estado.curva = c; desenharTudo(); });
+  const seletor = document.getElementById('destaque');
+  seletor.replaceChildren(...stacksDoGrupo().map((s) => el('option', { value: s, texto: nome(s) })));
+  if (!stacksDoGrupo().includes(estado.destaque)) estado.destaque = stacksDoGrupo()[0];
+  seletor.value = estado.destaque;
+
+  desenharCapacidade();
+  desenharTaxaComum();
+  desenharCurva();
+  desenharSaturacao();
+  desenharPartida();
+  desenharExperimentos();
+}
+
+document.getElementById('destaque').addEventListener('change', (evento) => {
+  estado.destaque = evento.target.value;
+  desenharCurva();
+});
+document.getElementById('tema').addEventListener('click', () => {
+  const escuro = document.documentElement.dataset.theme
+    ? document.documentElement.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = escuro ? 'light' : 'dark';
+});
+
+// ?tema=claro ou ?tema=escuro fixa o tema, por exemplo num link ou num print.
+const temaPedido = { claro: 'light', escuro: 'dark' }[new URLSearchParams(location.search).get('tema')];
+if (temaPedido) document.documentElement.dataset.theme = temaPedido;
+
+const meta = DADOS.meta;
+document.getElementById('meta').textContent = [
+  meta.inicio && `Medição de ${new Date(meta.inicio).toLocaleDateString('pt-BR')}`,
+  meta.commit && `código ${String(meta.commit).slice(0, 7)}`,
+  meta.maquina?.cpu,
+].filter(Boolean).join(' · ');
+if (SIMULADO) {
+  document.getElementById('aviso').append(
+    el(
+      'div',
+      { class: 'aviso', role: 'note' },
+      (() => {
+        const icone = svg('svg', { width: 18, height: 18, viewBox: '0 0 18 18', 'aria-hidden': 'true' });
+        icone.append(svg('path', { d: 'M9 1.5 17 16H1z', fill: 'var(--warning)' }), svg('path', { d: 'M9 6.5v4.5M9 13v.5', stroke: '#0b0b0b', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
+        return icone;
+      })(),
+      el('span', { texto: 'Dados simulados. Estes números foram inventados para desenvolver o site e não dizem nada sobre as stacks.' }),
+    ),
+  );
+}
+desenharTudo();
+</script>
+</body>
+</html>

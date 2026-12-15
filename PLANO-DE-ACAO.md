@@ -89,38 +89,30 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 
 **Ponto de corte:** se uma stack travar, ela vai para a Entrega 2. O mínimo para publicar é Go e mais duas.
 
-## 1.4 Rodadas
-
-O código das stacks fica congelado durante as rodadas.
+## 1.4 Preparar a medição
 
 **Igor**
 - [x] `make ensaio` com as quatro stacks
 - [x] Corrigir a medição: capacidade com 3 repetições, mesma taxa para todas e S1 em taxa fixa
+- [x] Encurtar a medição: 3 rodadas, reprovação longe do SLO sem repetir e aquecimento longo só no primeiro degrau da busca
 - [ ] No Linux, fixar a frequência da CPU e manter os processos do sistema fora dos núcleos da API
 - [ ] Conferir no Linux o limite de 60% de CPU do k6, com um segundo k6 medindo em paralelo
 - [ ] Descobrir por que o Go forma fila no S2 com CPU sobrando (24 mil req/s, no Windows)
 - [ ] Validar a medição só com o Go: buscas e rodadas próximas entre si
-- [ ] Executar as rodadas com `make medir STACKS="go rust node bun"` e refazer as inválidas
-- [ ] Analisar o S5
 
-**Marco**
-- [ ] Conferir se alguma capacidade saiu como "limite do banco". Se sair, dar mais CPU ao Postgres e medir todas de novo
-- [ ] Validar cada rodada: CPU do k6, `dropped_iterations`, consistência e dispersão
-- [ ] Analisar S1 e S2
-
-**Pronto quando:** cada stack tiver 3 buscas (menos no S1) e 5 rodadas válidas por cenário, com `metadata.json`.
+**Pronto quando:** a medição estiver validada com o Go no Linux. A medição oficial é uma só, para todas as entregas: veja [Medição única](#medição-única).
 
 ## 1.5 Publicação
 
 **Igor**
 - [x] Metodologia e limitações, em [docs/metodologia.md](docs/metodologia.md)
 - [ ] Relatório com os resultados
-- [ ] README principal em português e inglês
+- [x] README principal em português e inglês (`README.en.md`)
 - [ ] Conferir os números do site e do post
 
 **Marco**
-- [ ] Gráficos: latência × vazão, boxplot da capacidade e do p99, CPU por requisição e custo relativo. Identificar o tipo de execução: compilada (Go, Rust) ou JIT (Node, Bun)
-- [ ] Site no GitHub Pages
+- [x] Gráficos: latência × vazão, capacidade e p99 com a dispersão, CPU por requisição e custo relativo, com o tipo de execução. Gerador em `report/`, testado com dados simulados (`make site-simular`)
+- [ ] Site no GitHub Pages: publicar `report/site` depois da medição oficial
 
 **Com tudo no ar**
 - [ ] Post: resultado da versão reduzida (Marco)
@@ -134,7 +126,7 @@ O código das stacks fica congelado durante as rodadas.
 
 A ordem pode mudar conforme a vontade de vocês e os comentários do público.
 
-Em toda entrega, as stacks que aparecem no mesmo gráfico são medidas de novo juntas, com as mesmas versões. Números de entregas diferentes não se misturam. Os posts saem depois dos resultados no ar.
+Todas as entregas usam os dados da [medição única](#medição-única). Os posts saem depois dos resultados no ar.
 
 ## Entrega 2: stacks de mercado
 
@@ -144,13 +136,11 @@ Python e Java nos mesmos cenários S1, S2 e S5.
 - [x] Python, com FastAPI e asyncpg
 - [x] Java, com Spring Boot, virtual threads e HikariCP
 - [ ] Responder comentários e PRs da Entrega 1
-- [ ] Executar as rodadas com as seis stacks
 - [ ] Atualizar o relatório
 - [ ] Post: vale trocar Python ou Java por Go?
 
 **Marco**
 - [x] Revisar Python e Java, pela comparação com as outras stacks. Uma segunda leitura do Marco ainda é bem-vinda
-- [ ] Validar as rodadas
 - [ ] Atualizar gráficos e site
 
 ## Entrega 3: limites
@@ -158,15 +148,13 @@ Python e Java nos mesmos cenários S1, S2 e S5.
 S3 (escrita concorrente), S4 (CPU), S7 (partida e memória) e S8 (saturação). Não exige endpoints novos.
 
 **Igor**
-- [ ] Scripts k6 de S3, S4 e S8
-- [ ] Executar as rodadas
+- [x] Scripts k6 de S3, S4 e S8, com suporte no runner
 - [ ] Analisar S3, S4 e S8
 - [ ] Post: quem cai com elegância na saturação
 
 **Marco**
-- [ ] Script do S7: partida, RAM ociosa e tamanho da imagem
-- [ ] Painel de conexões ativas e locks do banco
-- [ ] Validar as rodadas
+- [x] Script do S7: partida, RAM ociosa e tamanho da imagem
+- [x] Painel de conexões ativas e locks do banco, com a espera por lock
 - [ ] Analisar o S7
 - [ ] Atualizar gráficos e site
 - [ ] Post: partida, memória e serverless
@@ -176,35 +164,46 @@ S3 (escrita concorrente), S4 (CPU), S7 (partida e memória) e S8 (saturação). 
 S6: quantas conversas simultâneas cada stack segura com 1 GB. O **LLM falso** é um servidor nosso que devolve um texto pronto, aos poucos, imitando o ritmo de uma IA. Não há IA rodando; quem está sendo avaliada é a API.
 
 **Igor**
-- [ ] Incluir o streaming na spec e nos testes de contrato
-- [ ] Endpoint de streaming em Go, Rust e Python
-- [ ] Suporte ao S6 no runner
-- [ ] Executar as rodadas
+- [x] Incluir o streaming na spec e nos testes de contrato
+- [x] Endpoint de streaming em Go, Rust e Python
+- [x] Suporte ao S6 no runner
 - [ ] Analisar o S6
 
 **Marco**
-- [ ] LLM falso, com atraso fixo entre os pedaços do texto
-- [ ] Script k6 do S6, medindo o tempo até o 1º token
-- [ ] Endpoint de streaming em Node, Bun e Java
+- [x] LLM falso, com atraso fixo entre os pedaços do texto
+- [x] Script k6 do S6, medindo o tempo até o 1º token
+- [x] Endpoint de streaming em Node, Bun e Java
 - [ ] Atualizar gráficos e site
 - [ ] Post: quantas conversas cabem em 1 GB?
 
-**Risco:** o k6 não tem suporte nativo a SSE. Testem uma extensão antes de escrever os endpoints.
+O endpoint também foi feito na Zig. O k6 não precisou de extensão para SSE: ele lê a conversa inteira, o tempo até o primeiro byte é o do primeiro token, e uma conversa sem o `[DONE]` conta como erro. Antes da medição oficial, `make llm-calibrar` confere no Linux que o k6 e o LLM não limitam o S6.
 
 ## Entrega 5: Zig e experimentos
 
 **Igor**
 - [x] Zig, com http.zig e pg.zig
-- [ ] Executar as rodadas
 - [ ] Post: Zig, onde dói
 
 **Marco**
 - [x] Revisar Zig, pela comparação com as outras stacks
-- [ ] Experimento Express × Fastify × Hono no Node
+- [x] Experimento Express × Fastify × Hono no Node: `impls/node-express` e `impls/node-hono`, medidos no fim, no S1, no S2 e no S5 (`EXPERIMENTOS`, em `runner/medir.py`)
 - [ ] Atualizar gráficos e site
 - [ ] Artigo em inglês para o dev.to ou o Medium
 
 O pg.zig funcionou: o Zig passa nos mesmos testes de contrato e participa de todos os cenários.
+
+## Medição única
+
+O código das stacks fica congelado durante a medição. Ela roda uma vez, no Linux nativo, quando todos os cenários estiverem prontos. Mede as sete stacks em todos os cenários e, no fim, o experimento de frameworks do Node. Todas as entregas publicam a partir dela. A estimativa é de 18h30: 16 h das sete stacks e 2h30 do experimento, que podem ser divididas em várias noites.
+
+**Igor**
+- [ ] Executar `make medir` e refazer as rodadas inválidas
+- [ ] Analisar S5, S3, S4 e S8
+
+**Marco**
+- [ ] Conferir se alguma capacidade saiu como "limite do banco". Se sair, dar mais CPU ao Postgres e medir todas de novo
+- [ ] Validar cada rodada: CPU do k6, `dropped_iterations`, consistência e dispersão
+- [ ] Analisar S1, S2, S6 e S7
 
 ## Ideias para depois
 

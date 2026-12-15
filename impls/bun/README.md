@@ -22,6 +22,7 @@ make api-testar STACK=bun
 - **Conexões abertas na partida.** O `Bun.sql` só as abre sob demanda, o que cairia dentro da medição.
 - **Só uma dependência**, o Hono. Banco, bcrypt e servidor HTTP são do próprio Bun.
 - **TypeScript sem etapa de build.** O Bun executa os arquivos direto, e o `tsc` confere os tipos na construção da imagem.
+- **Streaming com o `fetch` nativo**, devolvendo o corpo do LLM na `Response`. O limite de chamadas simultâneas do `fetch`, de 256, sobe para 65.535: no S6, cada conversa é uma.
 
 ## Diferença para o SQL de referência
 

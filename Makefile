@@ -20,9 +20,12 @@ PYTHON := $(if $(filter Windows_NT,$(OS)),python,python3)
 STACK ?= go
 
 # Filtros da seção Medição: make medir STACKS="go rust" CENARIOS=S5 PASTA=nome
+# Os experimentos rodam depois, se STACKS não for usado; EXPERIMENTOS=nenhum os
+# pula, e EXPERIMENTOS=frameworks-node os inclui mesmo com STACKS.
 STACKS ?=
 CENARIOS ?=
 PASTA ?=
+EXPERIMENTOS ?=
 
 # Plataforma da imagem, e não a da máquina que trava as dependências do Python.
 PYTHON_TRAVAR = --python-version 3.15 --python-platform x86_64-manylinux_2_28 --generate-hashes --no-header -q
@@ -30,7 +33,8 @@ PYTHON_TRAVAR = --python-version 3.15 --python-platform x86_64-manylinux_2_28 --
 COMPOSE := docker compose -f infra/compose.yaml
 MEDICAO := docker compose --env-file infra/nucleos.env -f infra/compose.yaml -f infra/compose.medicao.yaml
 MEDIR := PYTHONUTF8=1 BASH_DO_PROJETO="$(SHELL)" $(PYTHON) runner/medir.py \
-	$(if $(STACKS),--stacks $(STACKS)) $(if $(CENARIOS),--cenarios $(CENARIOS)) $(if $(PASTA),--pasta $(PASTA))
+	$(if $(STACKS),--stacks $(STACKS)) $(if $(CENARIOS),--cenarios $(CENARIOS)) $(if $(PASTA),--pasta $(PASTA)) \
+	$(if $(EXPERIMENTOS),--experimentos $(filter-out nenhum,$(EXPERIMENTOS)))
 REDOCLY := npx -y @redocly/cli@2.91.0
 
 ##@ Geral
@@ -80,15 +84,19 @@ api-logs: ## acompanha os logs da API
 api-testar: ## contrato, concorrência e consistência, com o banco restaurado
 	@$(SHELL) contract-tests/testar.sh $(STACK)
 
-##@ Medição (filtre com STACKS= e CENARIOS=)
+##@ Medição (filtre com STACKS=, CENARIOS= e EXPERIMENTOS=)
 
 .PHONY: medir
 medir: ## medição oficial; exige Linux nativo e continua de onde parou
 	@$(MEDIR)
 
 .PHONY: ensaio
-ensaio: ## confere em ~1 min se a esteira de medição funciona
+ensaio: ## confere em ~2 min por stack se a esteira de medição funciona
 	@$(MEDIR) --ensaio
+
+.PHONY: llm-calibrar
+llm-calibrar: ## mede o k6 e o LLM falso sem API, para conferir que não limitam o S6 (TAXA=10000)
+	@PYTHONUTF8=1 $(PYTHON) runner/calibrar_llm.py $(or $(TAXA),5000 10000)
 
 .PHONY: painel
 painel: ## sobe o Grafana em http://localhost:3000
@@ -97,6 +105,26 @@ painel: ## sobe o Grafana em http://localhost:3000
 .PHONY: runner-testar
 runner-testar: ## testes das regras da medição
 	@$(PYTHON) -m unittest discover -s runner
+
+##@ Site
+
+.PHONY: site
+site: ## gera o site em report/site a partir de results/PASTA
+	@test -n "$(PASTA)" || { echo "informe a medição: make site PASTA=2027-01-10" >&2; exit 2; }
+	@$(PYTHON) report/gerar.py results/$(PASTA)
+
+.PHONY: site-simular
+site-simular: ## gera o site com resultados inventados, para desenvolver sem medir
+	@$(PYTHON) report/simular.py
+	@$(PYTHON) report/gerar.py report/simulado
+
+.PHONY: arquitetura-gif
+arquitetura-gif: ## gera docs/img/arquitetura.gif a partir de docs/img/fonte (precisa de Chrome ou Edge)
+	$(PYTHON) docs/img/fonte/gerar_gif.py
+
+.PHONY: site-ver
+site-ver: ## serve o site gerado em http://localhost:8000
+	@$(PYTHON) -m http.server 8000 -d report/site
 
 ##@ Ambiente
 
@@ -108,6 +136,8 @@ python-travar: ## atualiza as dependências travadas, com hashes, do Python
 .PHONY: editor-preparar
 editor-preparar: ## instala os tipos de Node e Bun, para o editor não acusar erros falsos
 	cd impls/node && npm ci --ignore-scripts --no-audit --no-fund
+	cd impls/node-express && npm ci --ignore-scripts --no-audit --no-fund
+	cd impls/node-hono && npm ci --ignore-scripts --no-audit --no-fund
 	cd impls/bun && npm install --no-package-lock --ignore-scripts --no-audit --no-fund
 
 .PHONY: parar

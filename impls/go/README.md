@@ -12,6 +12,7 @@ make api-testar STACK=go
 | `main.go` | Configuração, pool e encerramento |
 | `api.go` | Rotas, leitura do corpo e respostas |
 | `banco.go` | SQL de referência e transação |
+| `assistente.go` | Repasse do streaming do LLM (S6) |
 | `modelos.go` | Formatos do JSON e validação |
 
 ## Escolhas
@@ -20,6 +21,7 @@ make api-testar STACK=go
 - **Pool fixo.** `MinConns` é igual a `MaxConns`, então as 20 conexões abrem na partida, e não durante a medição.
 - **Prepared statements** são automáticos no pgx, um conjunto por conexão.
 - **O bcrypt roda sem segurar conexão.** Ela volta ao pool antes da verificação da senha.
+- **Streaming com `ResponseController.Flush`** depois de cada pedaço lido do LLM. O cliente HTTP guarda as conexões ociosas sem limite prático; o padrão, de 2 por destino, fecharia as outras a cada resposta.
 
 ## O que mudou em relação ao v1
 

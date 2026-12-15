@@ -21,6 +21,8 @@ tags:
     description: Extrato e transações.
   - name: auth
     description: Verificação de senha.
+  - name: assistente
+    description: Repasse do streaming de um LLM.
 paths:
   /health:
     get:
@@ -113,6 +115,27 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Erro' }
               example: { erro: credenciais_invalidas }
+  /assistente/stream:
+    get:
+      tags: [assistente]
+      operationId: assistenteStream
+      summary: Repassa a resposta do LLM em streaming (S6)
+      description: |
+        A API chama `GET` em `LLM_URL` e devolve o corpo recebido sem alterar,
+        enviando cada pedaço assim que chega. O LLM falso manda um evento por
+        token e termina com `data: [DONE]`.
+      responses:
+        '200':
+          description: Eventos do LLM, na ordem em que chegaram.
+          content:
+            text/event-stream:
+              schema: { type: string }
+              example: |
+                data: {"token":"Seu "}
+
+                data: {"token":"saldo "}
+
+                data: [DONE]
 components:
   parameters:
     ContaId:

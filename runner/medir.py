@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""Mede a capacidade sob SLO de cada stack, em cada cenário.
+"""Mede cada stack em cada cenário.
 
-Para cada cenário: busca três vezes a maior taxa de cada stack dentro do SLO e
-depois faz cinco rodadas com a mesma taxa para todas. As stacks se alternam a cada
-repetição. O que já foi medido fica em results/; rodar de novo continua de onde parou.
+Nos cenários de capacidade: busca três vezes a maior taxa de cada stack dentro do
+SLO e depois faz três rodadas na taxa comum de cada grupo de stacks. O S1 só faz as
+rodadas, numa taxa fixa; o S8 passa da capacidade medida no S5; o S7 mede a partida,
+sem carga. As stacks se alternam a cada repetição. O que já foi medido fica em
+results/; rodar de novo continua de onde parou.
+
+Depois vêm os experimentos: variações de uma stack, medidas com as mesmas regras
+e comparadas só entre si.
 
 Com --ensaio, só confere em cerca de um minuto por stack se a esteira funciona:
 carga baixa, sem busca e sem gravar nada.
@@ -19,6 +24,7 @@ from statistics import median
 import ambiente
 from ambiente import RAIZ, Falha
 from regras import (
+    LONGE,
     SLO_ERROS,
     SLO_P99_MS,
     alternar,
@@ -28,28 +34,76 @@ from regras import (
     estatisticas,
     extrair,
     gerador_saturado,
+    longe_do_slo,
     problemas_da_rodada,
     resumir,
+    resumir_partidas,
+    resumir_saturacao,
     taxa_comum,
+    tempo_de_recuperacao,
 )
 
-CENARIOS = ["S1", "S2", "S5"]
-TAXA_INICIAL_DA_BUSCA = {"S2": 2000, "S5": 2000}
-# O S1 não tem busca: o k6 satura antes das APIs mais rápidas, e o resultado seria a
-# capacidade dele. A taxa fixa compara quanta CPU cada stack gasta por requisição.
-TAXA_FIXA = {"S1": 10_000}
-CENARIOS_COM_ESCRITA = {"S5"}
+# Como cada cenário é medido, na ordem da medição:
+#   capacidade  busca a maior taxa no SLO e faz as rodadas na taxa comum
+#   taxa_fixa   só as rodadas, na taxa dada
+#   saturacao   rodadas acima da capacidade que a stack teve no cenário `base`
+#   partida     sem carga: tempo até a primeira resposta, memória e imagem
+CENARIOS = {
+    # Sem busca: o k6 satura antes das APIs mais rápidas, e o resultado seria a
+    # capacidade dele. A taxa fixa compara quanta CPU cada stack gasta por requisição.
+    "S1": {"tipo": "taxa_fixa", "taxa": 10_000},
+    "S2": {"tipo": "capacidade", "inicial": 2000},
+    "S3": {"tipo": "capacidade", "inicial": 1000, "escrita": True},
+    # Um bcrypt de custo 10 leva dezenas de milissegundos. Com o SLO de 100 ms, o
+    # cenário mediria o custo do hash, e não quantos cabem em paralelo.
+    "S4": {"tipo": "capacidade", "inicial": 20, "minima": 1, "p99_ms": 500},
+    "S5": {"tipo": "capacidade", "inicial": 2000, "escrita": True},
+    # Cada conversa dura ~1 s, então a capacidade é também o número de conversas
+    # simultâneas. O p99 aceito é a conversa ideal, de 1 s, mais os 100 ms do SLO.
+    "S6": {"tipo": "capacidade", "inicial": 200, "p99_ms": 1100, "llm": True},
+    "S8": {"tipo": "saturacao", "base": "S5", "escrita": True},
+    "S7": {"tipo": "partida"},
+}
+# Além de "todas", grupos de stacks comparados entre si numa taxa comum própria. Com
+# todas juntas, a taxa sai da mais lenta e deixa as rápidas quase ociosas. Um grupo
+# só vale se todas as stacks dele estiverem na medição.
+GRUPOS = {"entrega-1": ["go", "rust", "node", "bun"]}
+# Experimentos: a stack de base e variações dela, medidas depois de tudo, lado a
+# lado, nos cenários dados. A base é medida de novo junto com as variações, que
+# ficam fora da comparação principal. Resultados em results/<pasta>/experimentos/.
+EXPERIMENTOS = {
+    # Isola o framework: o mesmo Node, o mesmo pg e o mesmo código fora das rotas.
+    # S1 mede o custo do framework sem banco; S2 e S5, o peso dele numa API real.
+    "frameworks-node": {"base": "node", "variacoes": ["node-express", "node-hono"], "cenarios": ["S1", "S2", "S5"]},
+}
+VARIACOES = {v for e in EXPERIMENTOS.values() for v in e["variacoes"]}
 TENTATIVAS_POR_RODADA = 3
 
 CONFIG = {
     "buscas": 3,
-    "busca_aquecimento": 20,
+    # O primeiro degrau encontra a API recém-iniciada e aquece o JIT. Nos seguintes,
+    # ela já está quente, e a rampa só abre as conexões do k6.
+    "busca_aquecimento_inicial": 30,
+    "busca_aquecimento": 10,
     "busca_duracao": 15,
-    "rodadas": 5,
+    # As repetições partem da capacidade já achada, em passos de 10%.
+    "busca_fator_das_repeticoes": 1.1,
+    "rodadas": 3,
     "aquecimento": 60,
     "duracao": 60,
+    # S8: a sobrecarga, em múltiplos da capacidade, e a volta a uma carga folgada.
+    "sobrecarga": 1.5,
+    "recuperacao_fracao": 0.5,
+    "recuperacao": 60,
+    "recuperacao_janela": 5,
+    # S7: partidas por stack e espera antes de medir a memória ociosa.
+    "partidas": 3,
+    "espera_ociosa": 10,
 }
 ENSAIO = {"taxa": 500, "aquecimento": 4, "duracao": 8}
+ENSAIO_TAXA = {"S3": 300, "S4": 5, "S6": 50}
+# No ensaio do S8, uma capacidade fictícia e fases curtas.
+ENSAIO_SATURACAO = {"capacidade": 400, "aquecimento": 4, "duracao": 6, "recuperacao": 10}
 
 
 def informar(texto):
@@ -73,45 +127,83 @@ class Medicao:
         self.stack = stack
         self.cenario = cenario
         self.pasta = pasta and pasta / stack / cenario
+        self.definicao = CENARIOS[cenario]
+        self.p99_maximo = self.definicao.get("p99_ms", SLO_P99_MS)
         mapa = ambiente.mapa_de_nucleos()
-        self.cpus_do_gerador = len(mapa["CPUS_CARGA"])
+        self.cpus_do_gerador = {"carga": len(mapa["CPUS_CARGA"]), "llm": len(mapa["CPUS_LLM"])}
         self.cpus_do_banco = len(mapa["CPUS_POSTGRES"])
 
-    def resumo(self, buscas, taxa, rodadas):
-        """Sem rodadas quando nem a menor taxa coube no SLO."""
+    def resumo(self, buscas, por_grupo):
+        """`por_grupo` leva cada grupo à taxa dele e às rodadas da stack nessa taxa.
+        Fica vazio quando nem a menor taxa coube no SLO."""
         capacidades = [b["capacidade"] or 0 for b in buscas]
         resumo = {
             "stack": self.stack,
             "cenario": self.cenario,
+            "tipo": self.definicao["tipo"],
             "capacidade": estatisticas(capacidades) if capacidades else None,
             "limitada_pelo_gerador": any(b["limitada_pelo_gerador"] for b in buscas),
             "limitada_pelo_banco": any(b["limitada_pelo_banco"] for b in buscas),
-            "taxa_das_rodadas": taxa,
-            "consistente": all(r["consistente"] is not False for r in rodadas),
-            **(resumir(rodadas) if rodadas else {"rodadas": 0}),
+            "consistente": all(
+                r["consistente"] is not False for _, rodadas in por_grupo.values() for r in rodadas
+            ),
+            "grupos": {
+                grupo: {"taxa": taxa, **resumir(rodadas)} for grupo, (taxa, rodadas) in por_grupo.items() if rodadas
+            },
+        }
+        gravar(self.pasta / "resumo.json", resumo)
+        return resumo
+
+    def resumo_especial(self, medidas):
+        """S7 e S8, que não têm busca nem taxa comum."""
+        partida = self.definicao["tipo"] == "partida"
+        resumo = {
+            "stack": self.stack,
+            "cenario": self.cenario,
+            "tipo": self.definicao["tipo"],
+            "consistente": all(m.get("consistente") is not False for m in medidas),
+            **(resumir_partidas(medidas) if partida else resumir_saturacao(medidas)),
         }
         gravar(self.pasta / "resumo.json", resumo)
         return resumo
 
     def ensaiar(self):
         """Uma carga baixa, que qualquer stack atende, passando por toda a esteira."""
-        self.preparar()
-        medida = self.medir(**ENSAIO)
-        recursos = medida["recursos"]
+        tipo = self.definicao["tipo"]
         problemas = []
-        if not medida["dentro_do_slo"]:
-            problemas.append("fora do SLO com carga baixa")
-        if self.consistencia() is False:
-            problemas.append("dados inconsistentes")
-        if recursos["cpu"].keys() != {"api", "postgres", "carga"} or None in recursos.values():
-            problemas.append("métricas incompletas")
+        if tipo == "partida":
+            medida = self.medir_partida()
+            if min(medida.values()) <= 0:
+                problemas.append("métricas incompletas")
+        elif tipo == "saturacao":
+            self.preparar()
+            medida = self.medir_saturacao(**ENSAIO_SATURACAO)
+            if not medida["api_sobreviveu"] or medida["sobrecarga"]["requisicoes"] == 0:
+                problemas.append("a API não passou pela sobrecarga leve do ensaio")
+            if len(medida["recuperacao"]) != ENSAIO_SATURACAO["recuperacao"] // CONFIG["recuperacao_janela"]:
+                problemas.append("janelas da recuperação incompletas")
+            problemas += medida["problemas"]
+        else:
+            self.preparar()
+            medida = self.medir(**{**ENSAIO, "taxa": ENSAIO_TAXA.get(self.cenario, ENSAIO["taxa"])})
+            recursos = medida["recursos"]
+            if not medida["dentro_do_slo"]:
+                problemas.append("fora do SLO com carga baixa")
+            if self.consistencia() is False:
+                problemas.append("dados inconsistentes")
+            # A CPU do LLM falso só conta no S6; parado, ele pode nem aparecer no cAdvisor.
+            servicos = {"api", "postgres", "carga"} | ({"llm"} if self.definicao.get("llm") else set())
+            faltam = servicos - recursos["cpu"].keys()
+            faltam |= {nome for nome, valor in recursos.items() if valor is None}
+            if faltam:
+                problemas.append(f"métricas incompletas: {', '.join(sorted(faltam))}")
         if problemas:
             raise Falha("; ".join(problemas))
         informar(f"{self.stack} {self.cenario}: ok")
 
     def consistencia(self):
         """None quando o cenário não escreve no banco."""
-        return ambiente.banco_consistente() if self.cenario in CENARIOS_COM_ESCRITA else None
+        return ambiente.banco_consistente() if self.definicao.get("escrita") else None
 
     def preparar(self):
         # Restaurar derruba as conexões, então a API sobe depois.
@@ -123,8 +215,88 @@ class Medicao:
         metricas, fim = ambiente.gerar_carga(self.cenario, taxa, aquecimento, duracao)
         medida = {"taxa": taxa, **extrair(metricas, duracao)}
         medida["recursos"] = ambiente.recursos(self.stack, fim, duracao)
-        medida["dentro_do_slo"] = dentro_do_slo(medida)
+        medida["dentro_do_slo"] = dentro_do_slo(medida, self.p99_maximo)
         return medida
+
+    def medir_saturacao(self, capacidade, aquecimento, duracao, recuperacao):
+        """Aquece na taxa folgada, passa da capacidade e volta, em janelas curtas."""
+        janela = CONFIG["recuperacao_janela"]
+        taxa = int(capacidade * CONFIG["sobrecarga"])
+        base = max(int(capacidade * CONFIG["recuperacao_fracao"]), 1)
+        metricas, fim = ambiente.gerar_carga(
+            self.cenario, taxa, aquecimento, duracao, base=base, recuperacao=recuperacao, janela=janela
+        )
+        janelas = [extrair(metricas, janela, f"recuperacao_{i}") for i in range(recuperacao // janela)]
+        for medida in janelas:
+            medida["dentro_do_slo"] = dentro_do_slo(medida, self.p99_maximo)
+        sobrecarga = extrair(metricas, duracao, "sobrecarga")
+        recursos = ambiente.recursos(self.stack, fim - recuperacao, duracao)
+        problemas = []
+        if sobrecarga["requisicoes"] == 0:
+            problemas.append("nenhuma requisição na sobrecarga")
+        # A API pode ter caído na sobrecarga: isso é resultado. Só o gerador invalida.
+        if "carga" not in recursos["cpu"]:
+            problemas.append("sem medida de CPU do gerador")
+        elif gerador_saturado({"recursos": recursos}, self.cpus_do_gerador):
+            problemas.append("gerador de carga saturado na sobrecarga")
+        return {
+            "capacidade_base": capacidade,
+            "taxa": taxa,
+            "taxa_de_recuperacao": base,
+            "sobrecarga": sobrecarga,
+            "recuperacao": janelas,
+            "tempo_de_recuperacao_s": tempo_de_recuperacao([j["dentro_do_slo"] for j in janelas], janela),
+            "api_sobreviveu": ambiente.api_responde(),
+            "recursos": recursos,
+            "problemas": problemas,
+        }
+
+    def medir_partida(self):
+        tempo = ambiente.partida(self.stack)
+        time.sleep(CONFIG["espera_ociosa"])
+        return {
+            "tempo_ate_1a_resposta_ms": tempo,
+            "memoria_ociosa_bytes": ambiente.memoria(self.stack),
+            "imagem_bytes": ambiente.tamanho_da_imagem(self.stack),
+        }
+
+    def partida(self, numero):
+        arquivo = self.pasta / f"partida-{numero}.json"
+        salva = carregar(arquivo)
+        if salva:
+            return salva
+        medida = self.medir_partida()
+        gravar(arquivo, medida)
+        informar(
+            f"  {self.stack} partida {numero}: {medida['tempo_ate_1a_resposta_ms']:.0f} ms  "
+            f"RAM ociosa {medida['memoria_ociosa_bytes'] / 2**20:.0f} MiB"
+        )
+        return medida
+
+    def saturacao(self, numero, capacidade):
+        arquivo = self.pasta / f"rodada-{numero}.json"
+        salva = carregar(arquivo)
+        if salva:
+            return salva
+        for tentativa in range(1, TENTATIVAS_POR_RODADA + 1):
+            self.preparar()
+            medida = self.medir_saturacao(
+                capacidade, CONFIG["aquecimento"], CONFIG["duracao"], CONFIG["recuperacao"]
+            )
+            # Sem a API no ar, os dados ainda são conferidos: é o que ficou gravado.
+            medida["consistente"] = self.consistencia()
+            if not medida["problemas"]:
+                gravar(arquivo, medida)
+                recuperacao = medida["tempo_de_recuperacao_s"]
+                informar(
+                    f"  {self.stack} rodada {numero}: {medida['sobrecarga']['goodput']:.0f} req/s na sobrecarga, "
+                    + (f"voltou ao SLO em {recuperacao} s" if recuperacao is not None else "não voltou ao SLO")
+                    + ("" if medida["api_sobreviveu"] else ", API caiu")
+                )
+                return medida
+            gravar(arquivo.with_name(f"rodada-{numero}.descartada-{tentativa}.json"), medida)
+            informar(f"  {self.stack} rodada {numero} descartada: {'; '.join(medida['problemas'])}")
+        raise Falha(f"rodada {numero} inválida em {TENTATIVAS_POR_RODADA} tentativas")
 
     def buscar(self, numero):
         arquivo = self.pasta / f"busca-{numero}.json"
@@ -134,16 +306,17 @@ class Medicao:
 
         # As repetições partem da capacidade já achada, em passos menores.
         anterior = carregar(self.pasta / f"busca-{numero - 1}.json") or {}
-        inicial, fator = TAXA_INICIAL_DA_BUSCA[self.cenario], 2
+        inicial, fator = self.definicao["inicial"], 2
         if anterior.get("capacidade"):
-            inicial, fator = anterior["capacidade"], 1.2
+            inicial, fator = anterior["capacidade"], CONFIG["busca_fator_das_repeticoes"]
 
         informar(f"{self.stack} {self.cenario}: busca {numero} da capacidade")
         self.preparar()
         degraus = []
 
         def avaliar(taxa):
-            medida = self.medir(taxa, CONFIG["busca_aquecimento"], CONFIG["busca_duracao"])
+            aquecimento = CONFIG["busca_aquecimento" if degraus else "busca_aquecimento_inicial"]
+            medida = self.medir(taxa, aquecimento, CONFIG["busca_duracao"])
             medida["gerador_saturado"] = gerador_saturado(medida, self.cpus_do_gerador)
             medida["banco_saturado"] = banco_saturado(medida, self.cpus_do_banco)
             # Com o k6 saturado, nem a aprovação é confiável.
@@ -158,9 +331,13 @@ class Medicao:
             )
             if not medida["dentro_do_slo"] and not ambiente.api_responde():
                 ambiente.subir_api(self.stack)
-            return passou
+            if passou:
+                return True
+            # Repetir só vale perto do limite: com o k6 saturado ou a API muito
+            # acima do SLO, o resultado seria o mesmo.
+            return LONGE if medida["gerador_saturado"] or longe_do_slo(medida, self.p99_maximo) else False
 
-        capacidade = buscar_capacidade(avaliar, inicial, fator)
+        capacidade = buscar_capacidade(avaliar, inicial, fator, minima=self.definicao.get("minima", 50))
         # Quem saturou na menor taxa acima da capacidade pode ser o teto, e não a API.
         acima = [d for d in degraus if d["taxa"] > (capacidade or 0)]
         menor = min((d["taxa"] for d in acima), default=None)
@@ -176,7 +353,7 @@ class Medicao:
         return busca
 
     def rodada(self, numero, taxa):
-        arquivo = self.pasta / f"rodada-{numero}.json"
+        arquivo = self.pasta / f"rodadas-{taxa}" / f"rodada-{numero}.json"
         salva = carregar(arquivo)
         if salva:
             return salva
@@ -195,7 +372,7 @@ class Medicao:
                 )
                 return medida
             # A tentativa descartada também fica registrada.
-            gravar(self.pasta / f"rodada-{numero}.descartada-{tentativa}.json", medida)
+            gravar(arquivo.with_name(f"rodada-{numero}.descartada-{tentativa}.json"), medida)
             informar(f"  {self.stack} rodada {numero} descartada: {'; '.join(medida['problemas'])}")
         raise Falha(f"rodada {numero} inválida em {TENTATIVAS_POR_RODADA} tentativas")
 
@@ -206,10 +383,13 @@ def avisos(dados):
     return texto + (" (limite do banco)" if dados["limitada_pelo_banco"] else "")
 
 
-def definir_taxa(pasta, cenario, capacidades):
-    """A taxa comum do cenário, gravada para valer também ao retomar a medição."""
-    if cenario in TAXA_FIXA:
-        return TAXA_FIXA[cenario]
+def definir_taxas(pasta, cenario, stacks, capacidades):
+    """Grupo -> (taxa comum, stacks), gravado para valer também ao retomar a medição.
+
+    Só entram as stacks que couberam no SLO em alguma taxa.
+    """
+    if CENARIOS[cenario]["tipo"] == "taxa_fixa":
+        return {"todas": (CENARIOS[cenario]["taxa"], stacks)}
     arquivo = pasta / f"taxa-{cenario}.json"
     salva = carregar(arquivo)
     if salva:
@@ -219,15 +399,44 @@ def definir_taxa(pasta, cenario, capacidades):
                 f"a taxa comum do {cenario} foi calculada sem {', '.join(sorted(novas))}. "
                 "Meça todas juntas, em outra PASTA="
             )
-        return salva["taxa"]
-    medidas = [c for c in capacidades.values() if c]
-    taxa = taxa_comum(medidas) if medidas else None
-    gravar(arquivo, {"taxa": taxa, "capacidades": capacidades})
-    return taxa
+        return {grupo: (g["taxa"], g["stacks"]) for grupo, g in salva["grupos"].items()}
+
+    aptas = [s for s in stacks if capacidades.get(s)]
+    candidatos = {"todas": aptas, **{g: m for g, m in GRUPOS.items() if set(m) <= set(stacks)}}
+    grupos = {}
+    for grupo, membros in candidatos.items():
+        membros = [s for s in stacks if s in membros and s in aptas]
+        if membros:
+            grupos[grupo] = (taxa_comum([capacidades[s] for s in membros]), membros)
+    gravar(
+        arquivo,
+        {"capacidades": capacidades, "grupos": {g: {"taxa": t, "stacks": m} for g, (t, m) in grupos.items()}},
+    )
+    return grupos
+
+
+def capacidades_da_base(pasta, cenario, stacks):
+    """S8: a capacidade de cada stack no cenário de base, ou o motivo de não haver."""
+    base = CENARIOS[cenario]["base"]
+    salva = carregar(pasta / f"taxa-{base}.json")
+    if not salva:
+        raise Falha(f"o {cenario} usa a capacidade do {base}, que ainda não foi medido")
+    capacidades, motivos = {}, {}
+    for stack in stacks:
+        resumo = carregar(pasta / stack / base / "resumo.json") or {}
+        if not salva["capacidades"].get(stack):
+            motivos[stack] = f"sem capacidade no {base}"
+        elif resumo.get("limitada_pelo_gerador"):
+            # Acima de uma capacidade que já era o teto do k6, ele saturaria.
+            motivos[stack] = f"a capacidade no {base} foi o limite do gerador"
+        else:
+            capacidades[stack] = salva["capacidades"][stack]
+    return capacidades, motivos
 
 
 def medir_cenario(pasta, cenario, stacks):
     """Devolve os resumos e as falhas. Uma falha não interrompe as outras stacks."""
+    tipo = CENARIOS[cenario]["tipo"]
     medicoes = {s: Medicao(s, cenario, pasta) for s in stacks}
     buscas = {s: [] for s in stacks}
     rodadas = {s: [] for s in stacks}
@@ -246,20 +455,73 @@ def medir_cenario(pasta, cenario, stacks):
                 finally:
                     ambiente.derrubar_api(stack)
 
-    if cenario not in TAXA_FIXA:
+    if tipo in ("partida", "saturacao"):
+        if tipo == "partida":
+            vezes, aptas, passo = CONFIG["partidas"], stacks, lambda medicao, n: medicao.partida(n)
+        else:
+            capacidades, motivos = capacidades_da_base(pasta, cenario, stacks)
+            for stack, motivo in motivos.items():
+                informar(f"{stack} {cenario}: não medido, {motivo}")
+            vezes, aptas = CONFIG["rodadas"], [s for s in stacks if s in capacidades]
+            passo = lambda medicao, n: medicao.saturacao(n, capacidades[medicao.stack])  # noqa: E731
+        repetir(vezes, rodadas, passo, aptas)
+        resumos = [medicoes[s].resumo_especial(rodadas[s]) for s in aptas if s not in falhas]
+        return resumos, [f"{s} {cenario}" for s in falhas]
+
+    if tipo == "capacidade":
         repetir(CONFIG["buscas"], buscas, lambda medicao, n: medicao.buscar(n), stacks)
         # Sem a capacidade de todas, a taxa comum sairia errada.
         if falhas:
             return [], [f"{s} {cenario}" for s in falhas]
 
     capacidades = {s: median(b["capacidade"] or 0 for b in buscas[s]) for s in stacks if buscas[s]}
-    taxa = definir_taxa(pasta, cenario, capacidades)
-    aptas = [s for s in stacks if capacidades.get(s, taxa)]
-    if aptas:
-        informar(f"{cenario}: rodadas a {taxa} req/s para todas")
-        repetir(CONFIG["rodadas"], rodadas, lambda medicao, n: medicao.rodada(n, taxa), aptas)
-    resumos = [medicoes[s].resumo(buscas[s], taxa, rodadas[s]) for s in stacks if s not in falhas]
+    grupos = definir_taxas(pasta, cenario, stacks, capacidades)
+    # Grupos com a mesma taxa compartilham as rodadas: cada stack mede cada taxa uma vez.
+    for taxa in sorted({t for t, _ in grupos.values()}, reverse=True):
+        participantes = [s for s in stacks if any(t == taxa and s in m for t, m in grupos.values())]
+        nomes = ", ".join(g for g, (t, _) in grupos.items() if t == taxa)
+        informar(f"{cenario}: rodadas a {taxa} req/s ({nomes})")
+        repetir(
+            CONFIG["rodadas"],
+            rodadas,
+            lambda medicao, n, taxa=taxa: (taxa, medicao.rodada(n, taxa)),
+            participantes,
+        )
+
+    def por_grupo(stack):
+        return {
+            g: (t, [r for taxa, r in rodadas[stack] if taxa == t]) for g, (t, m) in grupos.items() if stack in m
+        }
+
+    resumos = [medicoes[s].resumo(buscas[s], por_grupo(s)) for s in stacks if s not in falhas]
     return resumos, [f"{s} {cenario}" for s in falhas]
+
+
+def stacks_do_experimento(nome):
+    experimento = EXPERIMENTOS[nome]
+    return [experimento["base"], *experimento["variacoes"]]
+
+
+def cenarios_do_experimento(nome, cenarios):
+    """Na ordem da tabela, só os que também foram pedidos."""
+    return [c for c in cenarios if c in EXPERIMENTOS[nome]["cenarios"]]
+
+
+def medir_experimentos(pasta, nomes, cenarios):
+    """Cada experimento numa pasta própria, com a taxa comum só das stacks dele."""
+    resumos, falhas = [], []
+    for nome in nomes:
+        destino = pasta / "experimentos" / nome
+        for cenario in cenarios_do_experimento(nome, cenarios):
+            informar(f"experimento {nome}: {cenario}")
+            try:
+                novos, novas_falhas = medir_cenario(destino, cenario, stacks_do_experimento(nome))
+            except Falha as falha:
+                novos, novas_falhas = [], [f"{nome} {cenario}"]
+                informar(f"FALHOU experimento {nome} {cenario}: {falha}")
+            resumos += [{**r, "experimento": nome} for r in novos]
+            falhas += novas_falhas
+    return resumos, falhas
 
 
 def abrir_pasta(pasta):
@@ -270,7 +532,9 @@ def abrir_pasta(pasta):
         "imagens": ambiente.imagens(),
         "configuracao": {
             **CONFIG,
-            "taxa_fixa": TAXA_FIXA,
+            "cenarios": CENARIOS,
+            "grupos": GRUPOS,
+            "experimentos": EXPERIMENTOS,
             "slo": {"p99_ms": SLO_P99_MS, "taxa_de_erros": SLO_ERROS},
         },
     }
@@ -285,32 +549,78 @@ def abrir_pasta(pasta):
 
 
 def mostrar(resumos):
+    capacidade = [r for r in resumos if r["tipo"] in ("capacidade", "taxa_fixa")]
+    if capacidade:
+        mostrar_capacidade(capacidade)
+    saturacao = [r for r in resumos if r["tipo"] == "saturacao"]
+    if saturacao:
+        print(f"\n{'stack':<14}{'cenário':<9}{'goodput':>10}{'falhas':>9}{'p99 ms':>9}{'recuperação':>13}{'no ar':>7}")
+        for r in saturacao:
+            tempo = r["tempo_de_recuperacao_s"]
+            recuperacao = f"{tempo['mediana']:.0f} s" if tempo else "não voltou"
+            print(
+                f"{r['stack']:<14}{r['cenario']:<9}{r['goodput_na_sobrecarga']['mediana']:>10.0f}"
+                f"{r['falhas_na_sobrecarga']['mediana']:>9.1%}{r['p99_na_sobrecarga_ms']['mediana']:>9.0f}"
+                f"{recuperacao:>13}"
+                f"{r['sobreviveu']:>5}/{r['rodadas']}" + ("" if r["consistente"] else " DESCLASSIFICADA")
+            )
+    partidas = [r for r in resumos if r["tipo"] == "partida"]
+    if partidas:
+        print(f"\n{'stack':<14}{'1ª resposta':>13}{'RAM ociosa':>12}{'imagem':>10}")
+        for r in partidas:
+            print(
+                f"{r['stack']:<14}{r['tempo_ate_1a_resposta_ms']['mediana']:>10.0f} ms"
+                f"{r['memoria_ociosa_bytes']['mediana'] / 2**20:>8.0f} MiB{r['imagem_bytes'] / 2**20:>6.0f} MiB"
+            )
+
+
+def mostrar_capacidade(resumos):
     print(
-        f"\n{'stack':<8}{'cenário':<9}{'capacidade':>11}{'variação':>10}"
-        f"{'taxa comum':>12}{'p99 ms':>9}{'CPU µs/req':>12}{'no SLO':>8}"
+        f"\n{'stack':<14}{'cenário':<9}{'capacidade':>11}{'variação':>10}"
+        f"  {'grupo':<16}{'taxa comum':>11}{'p99 ms':>9}{'CPU µs/req':>12}{'no SLO':>8}"
     )
     for r in resumos:
         capacidade = r["capacidade"]
-        colunas = (
+        inicio = f"{r['stack']:<14}{r['cenario']:<9}" + (
             f"{capacidade['mediana']:>11.0f}{capacidade['coeficiente_de_variacao']:>10.1%}"
             if capacidade
             else f"{'-':>11}{'-':>10}"
         )
-        if r["rodadas"]:
-            colunas += f"{r['taxa_das_rodadas']:>12}{r['p99_ms']['mediana']:>9.2f}"
-            colunas += f"{r['cpu_us_por_requisicao']['mediana']:>12.1f}{r['dentro_do_slo']:>6}/{r['rodadas']}"
         marca = avisos(r) + ("" if r["consistente"] else " DESCLASSIFICADA")
-        print(f"{r['stack']:<8}{r['cenario']:<9}{colunas}{marca}")
+        if not r["grupos"]:
+            print(inicio + marca)
+        for grupo, g in r["grupos"].items():
+            # Num experimento, "todas" são as stacks dele.
+            nome = r.get("experimento", grupo) if grupo == "todas" else grupo
+            print(
+                f"{inicio}  {nome:<16}{g['taxa']:>11}{g['p99_ms']['mediana']:>9.2f}"
+                f"{g['cpu_us_por_requisicao']['mediana']:>12.1f}{g['dentro_do_slo']:>6}/{g['rodadas']}{marca}"
+            )
+            inicio = " " * len(inicio)
 
 
 def ler_opcoes():
-    stacks = ambiente.stacks_disponiveis()
+    # As variações só entram pelos experimentos.
+    stacks = [s for s in ambiente.stacks_disponiveis() if s not in VARIACOES]
     opcoes = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    opcoes.add_argument("--stacks", nargs="+", choices=stacks, default=stacks)
-    opcoes.add_argument("--cenarios", nargs="+", choices=CENARIOS, default=CENARIOS)
+    opcoes.add_argument("--stacks", nargs="+", choices=stacks)
+    opcoes.add_argument("--cenarios", nargs="+", choices=list(CENARIOS), default=list(CENARIOS))
+    opcoes.add_argument(
+        "--experimentos",
+        nargs="*",
+        choices=list(EXPERIMENTOS),
+        help="padrão: todos, se --stacks não for usado; sem nomes, nenhum",
+    )
     opcoes.add_argument("--ensaio", action="store_true", help="só confere se a esteira funciona")
     opcoes.add_argument("--pasta", help="nome da pasta em results/ (padrão: a data de hoje)")
-    return opcoes.parse_args()
+    args = opcoes.parse_args()
+    # Sempre na ordem da tabela: o S8 depende do S5.
+    args.cenarios = [c for c in CENARIOS if c in args.cenarios]
+    if args.experimentos is None:
+        args.experimentos = [] if args.stacks else list(EXPERIMENTOS)
+    args.experimentos = [e for e in args.experimentos if cenarios_do_experimento(e, args.cenarios)]
+    args.stacks = args.stacks or stacks
+    return args
 
 
 def main():
@@ -326,16 +636,21 @@ def main():
         abrir_pasta(pasta)
         informar(f"resultados em results/{pasta.name}")
 
-    for stack in args.stacks:
+    variacoes = [v for e in args.experimentos for v in EXPERIMENTOS[e]["variacoes"]]
+    for stack in [*args.stacks, *variacoes]:
         ambiente.conferir_isolamento(stack)
         ambiente.compose("build", f"api-{stack}", stack=stack)
-    ambiente.compose("up", "-d", "--wait", "postgres", *ambiente.OBSERVABILIDADE)
+    ambiente.compose("up", "-d", "--build", "--wait", "postgres", "llm", *ambiente.OBSERVABILIDADE)
 
     inicio = time.monotonic()
     resumos, falhas = [], []
     if args.ensaio:
-        for stack in args.stacks:
-            for cenario in args.cenarios:
+        # A base dos experimentos já passa pelo ensaio principal; as variações, só
+        # pelos cenários do experimento.
+        ensaios = [(s, args.cenarios) for s in args.stacks]
+        ensaios += [(v, cenarios_do_experimento(e, args.cenarios)) for e in args.experimentos for v in EXPERIMENTOS[e]["variacoes"]]
+        for stack, cenarios in ensaios:
+            for cenario in cenarios:
                 try:
                     Medicao(stack, cenario).ensaiar()
                 except (Falha, OSError) as falha:
@@ -351,6 +666,9 @@ def main():
                 informar(f"FALHOU {cenario}: {falha}")
             resumos += novos
             falhas += novas_falhas
+        novos, novas_falhas = medir_experimentos(pasta, args.experimentos, args.cenarios)
+        resumos += novos
+        falhas += novas_falhas
 
     if resumos:
         mostrar(resumos)

@@ -27,6 +27,9 @@ echo "== Contrato"
 compose run --rm contrato --retry 30 --retry-interval 500ms --variable api=http://api:8080 --test health.hurl > /dev/null 2>&1 || true
 compose run --rm contrato
 
+echo "== Streaming"
+bash "$RAIZ/contract-tests/streaming.sh"
+
 echo "== Concorrência"
 compose run --rm concorrencia
 

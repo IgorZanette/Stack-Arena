@@ -1,17 +1,27 @@
+import { Readable } from 'node:stream';
+import type { ReadableStream } from 'node:stream/web';
+
 import bcrypt from 'bcrypt';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 
 import type { Banco, NovaTransacao } from './banco.ts';
 import { ErroDaApi } from './erros.ts';
 import * as esquemas from './esquemas.ts';
+import type { Servir } from './processos.ts';
 
 const ID_MAXIMO = 2 ** 31 - 1;
+
+export const servir: Servir = async (banco, llmUrl, porta) => {
+  const api = criarApi(banco, llmUrl);
+  await api.listen({ host: '0.0.0.0', port: porta });
+  return () => api.close();
+};
 
 interface ComConta {
   Params: { id: string };
 }
 
-export function criarApi(banco: Banco): FastifyInstance {
+export function criarApi(banco: Banco, llmUrl: string): FastifyInstance {
   const api = Fastify({
     logger: false,
     bodyLimit: 64 * 1024,
@@ -65,6 +75,17 @@ export function criarApi(banco: Banco): FastifyInstance {
       return { conta_id: credencial.id, nome: credencial.nome };
     },
   );
+
+  // O fetch nativo reaproveita as conexões com o LLM, sem limite por destino. O
+  // status só sai depois da resposta dele; daí em diante, cada pedaço segue assim
+  // que chega.
+  api.get('/assistente/stream', async (requisicao, resposta) => {
+    const llm = await fetch(llmUrl);
+    if (!llm.ok || !llm.body) throw new Error(`LLM respondeu ${llm.status}`);
+    const corpo = Readable.fromWeb(llm.body as ReadableStream<Uint8Array>);
+    requisicao.raw.on('close', () => corpo.destroy());
+    return resposta.header('content-type', 'text/event-stream').header('cache-control', 'no-cache').send(corpo);
+  });
 
   return api;
 }

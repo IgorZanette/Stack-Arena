@@ -6,3 +6,6 @@ node_modules/
 .zig-cache/
 zig-out/
 zig-pkg/
+# Saídas do report/: o site gerado e os resultados simulados.
+report/site/
+report/simulado/

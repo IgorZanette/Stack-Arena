@@ -9,17 +9,25 @@ CPU_MAXIMA_DO_GERADOR = 0.60
 CPU_MAXIMA_DO_BANCO = 0.80
 # Da stack mais lenta: assim, todas atendem a taxa comum com folga.
 FRACAO_DA_MENOR_CAPACIDADE = 0.70
+# Uma reprovação assim não é soluço da máquina, e repeti-la só gastaria tempo.
+LONGE_DO_SLO_P99 = 3
+LONGE_DO_SLO_ERROS = 10
+# Resposta de `avaliar` na busca: reprovada sem precisar repetir.
+LONGE = "longe"
 
 
-def extrair(metricas, duracao):
-    """Reduz o resumo do k6 ao que interessa, só da fase de medição."""
+def extrair(metricas, duracao, fase="medicao"):
+    """Reduz o resumo do k6 ao que interessa, só de uma fase medida."""
 
     def valores(nome):
         return metricas.get(nome, {}).get("values", {})
 
-    fase = "scenario:medicao"
+    fase = f"scenario:{fase}"
     requisicoes = valores(f"http_reqs{{{fase}}}").get("count", 0)
-    erros = valores(f"http_req_failed{{{fase}}}").get("rate", 0)
+    falhas_http = valores(f"http_req_failed{{{fase}}}").get("rate", 0)
+    # S6: a fração das respostas 200 que terminou sem o fim da conversa.
+    incompletas = valores(f"incompletas{{{fase}}}").get("rate", 0)
+    erros = falhas_http + (1 - falhas_http) * incompletas
     prefixo = f"http_req_duration{{{fase},name:"
     return {
         "requisicoes": requisicoes,
@@ -28,6 +36,8 @@ def extrair(metricas, duracao):
         "taxa_de_erros": erros,
         "perdidas": valores(f"dropped_iterations{{{fase}}}").get("count", 0),
         "latencia_ms": valores(f"http_req_duration{{{fase}}}"),
+        # S6: até o primeiro token. Nos outros cenários, o k6 não o separa.
+        "primeiro_byte_ms": valores(f"http_req_waiting{{{fase}}}"),
         "latencia_por_operacao_ms": {
             nome[len(prefixo) : -1]: metrica["values"]
             for nome, metrica in metricas.items()
@@ -36,17 +46,44 @@ def extrair(metricas, duracao):
     }
 
 
-def dentro_do_slo(medida):
+def fracao_de_falhas(medida):
     """Requisição perdida pelo k6 conta como erro: o cliente ficou sem resposta."""
-    if medida["requisicoes"] == 0:
-        return False
     falhas = medida["requisicoes"] * medida["taxa_de_erros"] + medida["perdidas"]
     pedidas = medida["requisicoes"] + medida["perdidas"]
-    return medida["latencia_ms"]["p(99)"] < SLO_P99_MS and falhas / pedidas < SLO_ERROS
+    return falhas / pedidas if pedidas else 1
+
+
+def dentro_do_slo(medida, p99_maximo=SLO_P99_MS):
+    if medida["requisicoes"] == 0:
+        return False
+    return medida["latencia_ms"]["p(99)"] < p99_maximo and fracao_de_falhas(medida) < SLO_ERROS
+
+
+def longe_do_slo(medida, p99_maximo=SLO_P99_MS):
+    if medida["requisicoes"] == 0:
+        return True
+    return (
+        medida["latencia_ms"]["p(99)"] >= LONGE_DO_SLO_P99 * p99_maximo
+        or fracao_de_falhas(medida) >= LONGE_DO_SLO_ERROS * SLO_ERROS
+    )
+
+
+def tempo_de_recuperacao(janelas, segundos_por_janela):
+    """Segundos até a API voltar ao SLO e ficar nele, ou None se não voltar.
+
+    `janelas` diz, em ordem, se cada janela depois da sobrecarga ficou no SLO.
+    """
+    ultima_fora = max((i for i, ok in enumerate(janelas) if not ok), default=-1)
+    if ultima_fora == len(janelas) - 1:
+        return None
+    return (ultima_fora + 1) * segundos_por_janela
 
 
 def gerador_saturado(medida, cpus_do_gerador):
-    return medida["recursos"]["cpu"].get("carga", 0) > CPU_MAXIMA_DO_GERADOR * cpus_do_gerador
+    """`cpus_do_gerador` leva cada serviço do lado do cliente às CPUs dele: o k6 e o
+    LLM falso do S6. Os dois fazem o papel de quem chama a API."""
+    cpu = medida["recursos"]["cpu"]
+    return any(cpu.get(servico, 0) > CPU_MAXIMA_DO_GERADOR * cpus for servico, cpus in cpus_do_gerador.items())
 
 
 def banco_saturado(medida, cpus_do_banco):
@@ -68,12 +105,15 @@ def buscar_capacidade(avaliar, inicial, fator=2, precisao=0.05, minima=50, maxim
     """Maior taxa aprovada por `avaliar`, ou None se nem a mínima passar.
 
     Multiplica a taxa por `fator` até reprovar e depois divide o intervalo ao meio.
-    Uma reprovação é repetida uma vez, para que um soluço da máquina não derrube o
-    resultado.
+    `avaliar` devolve True, False ou LONGE. Uma reprovação perto do SLO (False) é
+    repetida uma vez, para que um soluço da máquina não derrube o resultado.
     """
 
     def passa(taxa):
-        return avaliar(taxa) or avaliar(taxa)
+        resultado = avaliar(taxa)
+        if resultado is False:
+            resultado = avaliar(taxa)
+        return resultado is True
 
     aprovada, reprovada = None, None
     taxa = inicial
@@ -126,6 +166,34 @@ def estatisticas(valores):
     }
 
 
+def resumir_saturacao(rodadas):
+    """S8: o que acontece acima da capacidade e quanto a API leva para voltar."""
+    tempos = [r["tempo_de_recuperacao_s"] for r in rodadas]
+    voltou = [t for t in tempos if t is not None]
+    return {
+        "rodadas": len(rodadas),
+        "sobreviveu": sum(r["api_sobreviveu"] for r in rodadas),
+        "goodput_na_sobrecarga": estatisticas([r["sobrecarga"]["goodput"] for r in rodadas]),
+        "falhas_na_sobrecarga": estatisticas([fracao_de_falhas(r["sobrecarga"]) for r in rodadas]),
+        "p99_na_sobrecarga_ms": estatisticas([r["sobrecarga"]["latencia_ms"].get("p(99)", 0) for r in rodadas]),
+        "memoria_maxima_bytes": estatisticas(
+            [r["recursos"]["memoria_maxima_bytes"].get("api", 0) for r in rodadas]
+        ),
+        "voltou_ao_slo": len(voltou),
+        "tempo_de_recuperacao_s": estatisticas(voltou) if voltou else None,
+    }
+
+
+def resumir_partidas(partidas):
+    """S7: partida e memória ociosa, sem carga."""
+    return {
+        "partidas": len(partidas),
+        "tempo_ate_1a_resposta_ms": estatisticas([p["tempo_ate_1a_resposta_ms"] for p in partidas]),
+        "memoria_ociosa_bytes": estatisticas([p["memoria_ociosa_bytes"] for p in partidas]),
+        "imagem_bytes": partidas[-1]["imagem_bytes"],
+    }
+
+
 def resumir(rodadas):
     """Mediana e dispersão entre as rodadas válidas."""
     return {
@@ -139,6 +207,11 @@ def resumir(rodadas):
         "p95_ms": estatisticas([r["latencia_ms"]["p(95)"] for r in rodadas]),
         "p99_ms": estatisticas([r["latencia_ms"]["p(99)"] for r in rodadas]),
         "perdidas": sum(r["perdidas"] for r in rodadas),
+        "memoria_maxima_bytes": estatisticas(
+            [r["recursos"].get("memoria_maxima_bytes", {}).get("api", 0) for r in rodadas]
+        ),
+        # S6: até o primeiro token. Nos outros cenários, o k6 não o separa.
+        "primeiro_byte_p99_ms": estatisticas([r.get("primeiro_byte_ms", {}).get("p(99)", 0) for r in rodadas]),
     }
 
 
@@ -161,8 +234,9 @@ def problemas_dos_nucleos(mapa, nucleos_p, irmaos):
     if problemas:
         return problemas
 
+    # O LLM falso só precisa de núcleos próprios, e cabe nos núcleos E.
     for nome, cpus in mapa.items():
-        if nome != "CPUS_OBSERVABILIDADE" and not cpus <= nucleos_p:
+        if nome not in ("CPUS_OBSERVABILIDADE", "CPUS_LLM") and not cpus <= nucleos_p:
             problemas.append(f"{nome}: {sorted(cpus - nucleos_p)} não são núcleos P")
 
     fisicos = {nome: set().union(*(irmaos[c] for c in cpus)) for nome, cpus in mapa.items()}

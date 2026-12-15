@@ -26,3 +26,4 @@ make python-travar            # atualiza o requirements.txt depois de mudar o re
 - **Conexões abertas na partida.** O asyncpg prepara cada comando uma vez por conexão e guarda o resultado.
 - **Limite de 64 KB conferido antes do FastAPI**, que trocaria o erro do contrato pelo dele.
 - **Python sem tipagem em tempo de execução, mas conferido.** O `ruff` e o `mypy --strict` rodam na construção da imagem, e qualquer aviso interrompe o build.
+- **Streaming com aiohttp** e `StreamingResponse`. O limite padrão de 100 conexões do aiohttp foi removido: no S6, cada conversa usa uma.

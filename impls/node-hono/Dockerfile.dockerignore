@@ -1,0 +1,10 @@
+# O contexto é impls/ inteira; só isto entra na imagem.
+*
+!node/src/processos.ts
+!node/src/banco.ts
+!node/src/erros.ts
+!node/src/validacao.ts
+!node-hono/package.json
+!node-hono/package-lock.json
+!node-hono/tsconfig.json
+!node-hono/src

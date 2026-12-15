@@ -13,6 +13,7 @@ make api-testar STACK=zig
 | `src/api.zig` | Rotas, login e erros do contrato |
 | `src/entrada.zig` | Leitura e validação dos corpos |
 | `src/banco.zig` | SQL de referência, transação e formato das datas |
+| `src/assistente.zig` | Repasse do streaming do LLM (S6) |
 
 ## Escolhas
 
@@ -22,6 +23,7 @@ make api-testar STACK=zig
 - **Erros do contrato como erros do Zig.** As rotas devolvem `error.ContaNaoEncontrada` e afins, e um só lugar os transforma na resposta.
 - **Comandos com nome** (`cache_name`), que o pg.zig prepara uma vez por conexão. As 20 conexões abrem na partida.
 - **Compilação `ReleaseFast` para x86-64 genérico** (`-Dcpu=baseline`), para que o binário não dependa da CPU de quem compilou. A imagem tem glibc, que as duas bibliotecas usam.
+- **Uma thread por conversa no streaming.** As rotas rodam no pool de 32 threads, que conversas de 1 s esgotariam. A rota entrega a conexão a uma thread própria, que chama o LLM, escreve o status e repassa os pedaços. No fim, a conexão é fechada, o que marca o fim do corpo; o k6 abre outra para a conversa seguinte.
 
 ## Limitações
 

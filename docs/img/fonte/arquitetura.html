@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Stack-Arena: como a medição funciona</title>
+<!--
+  Fonte da animação docs/img/arquitetura.gif. Cada quadro é desenhado a partir do
+  tempo, sem animação do navegador: ?inicio=0&quantos=6 empilha 6 quadros, que o
+  gerar_gif.py recorta. Aberto sem parâmetros, toca em loop, para conferir.
+-->
+<style>
+  html, body { margin: 0; background: #0B0D12; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<div id="quadros"></div>
+<script>
+const L = 1200, A = 720, FPS = 10, DURACAO = 15;
+const COR = {
+  fundo: '#0B0D12', cartao: '#12151C', cartaoAtivo: '#171C26', borda: '#2A303D', linha: '#3A4152',
+  texto: '#E8EAF0', fraco: '#9AA3B2', destaque: '#C6F432', azul: '#5B8CFF', azulClaro: '#9DB8FF',
+  ambar: '#F5B942', roxo: '#A78BFA', verde: '#4ADE80',
+};
+const SANS = "'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif";
+const MONO = "'Cascadia Mono', Consolas, monospace";
+const STACKS = ['Go', 'Rust', 'Zig', 'Java', 'Node.js', 'Bun', 'Python'];
+const FASES = [
+  [0, 2.5, 'Restaura o banco', 'O runner devolve o PostgreSQL ao mesmo estado inicial antes de cada rodada: todas as stacks partem dos mesmos dados.'],
+  [2.5, 4.5, 'Sobe a API', 'Uma stack por vez, com 2 vCPUs e 1 GB em núcleos só dela. A API abre as 20 conexões com o banco antes de responder.'],
+  [4.5, 10, 'Aplica a carga', 'O k6 envia requisições numa taxa constante, aquece e mede. No streaming (S6), o LLM falso manda 20 tokens em 1 s.'],
+  [10, 12.5, 'Coleta as métricas', 'cAdvisor e postgres_exporter medem CPU, memória, conexões e locks; o Prometheus guarda tudo e o Grafana mostra ao vivo.'],
+  [12.5, 15, 'Grava e alterna', 'O resultado bruto vai para results/ e vira os gráficos do site. Depois entra a próxima stack: elas se alternam a cada repetição.'],
+];
+
+const limitar = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const suave = (x) => { x = limitar(x); return x * x * (3 - 2 * x); };
+const fase = (t, a, b) => suave((t - a) / (b - a));
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function texto(x, y, conteudo, { tam = 14, cor = COR.texto, peso = 400, ancora = 'start', fonte = SANS, opac = 1, esp = 0 } = {}) {
+  return `<text x="${x}" y="${y}" font-family="${fonte}" font-size="${tam}" font-weight="${peso}" fill="${cor}" text-anchor="${ancora}" opacity="${opac}" letter-spacing="${esp}">${esc(conteudo)}</text>`;
+}
+
+function cartao(x, y, w, h, { titulo, sub, etiqueta, ativo = 0, cor = COR.destaque, opac = 1 }) {
+  const borda = ativo > 0 ? cor : COR.borda;
+  let s = `<g opacity="${opac}">`;
+  if (ativo > 0) s += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="18" fill="none" stroke="${cor}" stroke-opacity="${0.22 * ativo}" stroke-width="6"/>`;
+  s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="${ativo > 0 ? COR.cartaoAtivo : COR.cartao}" stroke="${borda}" stroke-width="${ativo > 0 ? 2 : 1.5}"/>`;
+  s += texto(x + 18, y + 31, titulo, { tam: 19, peso: 700 });
+  if (sub) s += texto(x + 18, y + 52, sub, { tam: 13, cor: COR.fraco });
+  if (etiqueta) {
+    const largura = etiqueta.length * 7.2 + 18;
+    s += `<rect x="${x + 18}" y="${y + h - 30}" width="${largura}" height="20" rx="10" fill="#1E232E"/>`;
+    s += texto(x + 27, y + h - 16, etiqueta, { tam: 11.5, cor: COR.fraco, fonte: MONO });
+  }
+  return s + '</g>';
+}
+
+/** Cartão baixo: título e, embaixo, uma linha curta. */
+function mini(x, y, w, h, titulo, sub, ativo, cor) {
+  let s = '';
+  if (ativo > 0) s += `<rect x="${x - 5}" y="${y - 5}" width="${w + 10}" height="${h + 10}" rx="17" fill="none" stroke="${cor}" stroke-opacity="${0.22 * ativo}" stroke-width="6"/>`;
+  s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="13" fill="${ativo > 0 ? COR.cartaoAtivo : COR.cartao}" stroke="${ativo > 0 ? cor : COR.borda}" stroke-width="${ativo > 0 ? 2 : 1.5}"/>`;
+  s += texto(x + 16, y + 26, titulo, { tam: 16, peso: 700 });
+  return s + texto(x + 16, y + 45, sub, { tam: 12, cor: COR.fraco });
+}
+
+function caminho(d, { cor = COR.linha, largura = 1.6, tracejado = '', opac = 1, deslocamento = 0 } = {}) {
+  return `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${largura}" stroke-linecap="round" stroke-linejoin="round" opacity="${opac}" ${tracejado ? `stroke-dasharray="${tracejado}" stroke-dashoffset="${deslocamento}"` : ''}/>`;
+}
+
+/** Ponto a uma fração do caminho feito de segmentos retos. */
+function ponto(pontos, f) {
+  const trechos = [];
+  let total = 0;
+  for (let i = 1; i < pontos.length; i++) {
+    const c = Math.hypot(pontos[i][0] - pontos[i - 1][0], pontos[i][1] - pontos[i - 1][1]);
+    trechos.push(c);
+    total += c;
+  }
+  let resto = limitar(f) * total;
+  for (let i = 0; i < trechos.length; i++) {
+    if (resto <= trechos[i]) {
+      const k = trechos[i] ? resto / trechos[i] : 0;
+      return [pontos[i][0] + (pontos[i + 1][0] - pontos[i][0]) * k, pontos[i][1] + (pontos[i + 1][1] - pontos[i][1]) * k];
+    }
+    resto -= trechos[i];
+  }
+  return pontos[pontos.length - 1];
+}
+
+const d = (pontos) => 'M' + pontos.map((p) => p.join(',')).join('L');
+
+/** Partículas saindo em intervalos fixos, como a carga em taxa constante. */
+function fluxo(t, inicio, fim, pontos, { intervalo = 0.14, viagem = 0.55, cor = COR.azul, forma = 'circulo', tam = 4.2 } = {}) {
+  let s = '';
+  if (t < inicio) return s;
+  for (let saida = inicio; saida <= Math.min(t, fim); saida += intervalo) {
+    const f = (t - saida) / viagem;
+    if (f < 0 || f > 1) continue;
+    const [x, y] = ponto(pontos, f);
+    const opac = Math.min(1, f * 6, (1 - f) * 6);
+    s += forma === 'quadrado'
+      ? `<rect x="${x - tam}" y="${y - tam}" width="${tam * 2}" height="${tam * 2}" rx="2" fill="${cor}" opacity="${opac}"/>`
+      : `<circle cx="${x}" cy="${y}" r="${tam}" fill="${cor}" opacity="${opac}"/>`;
+  }
+  return s;
+}
+
+function pulso(t, inicio, x, y, w, h, cor) {
+  let s = '';
+  for (const atraso of [0, 0.8]) {
+    const f = (t - inicio - atraso) % 1.6 / 1.6;
+    if (t < inicio + atraso || f < 0) continue;
+    const g = f * 14;
+    s += `<rect x="${x - g}" y="${y - g}" width="${w + 2 * g}" height="${h + 2 * g}" rx="${14 + g}" fill="none" stroke="${cor}" stroke-width="2" opacity="${(1 - f) * 0.7}"/>`;
+  }
+  return s;
+}
+
+function quadro(t) {
+  const atual = FASES.findIndex(([a, b]) => t >= a && t < b);
+  const [ini, fim] = FASES[atual];
+  const naFase = (i) => (atual === i ? 1 : 0);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${L}" height="${A}" viewBox="0 0 ${L} ${A}">`;
+  s += `<rect width="${L}" height="${A}" fill="${COR.fundo}"/>`;
+
+  // Cabeçalho e as cinco etapas.
+  s += texto(40, 44, 'STACK-ARENA', { tam: 13, cor: COR.destaque, fonte: MONO, peso: 600, esp: 2 });
+  s += texto(40, 76, 'Como a medição funciona', { tam: 28, peso: 700 });
+  const curtas = ['banco', 'API', 'carga', 'métricas', 'resultados'];
+  let x = 620;
+  curtas.forEach((nome, i) => {
+    const largura = 30 + nome.length * 8.2;
+    const ativa = i === atual;
+    const feita = i < atual;
+    s += `<rect x="${x}" y="40" width="${largura}" height="32" rx="16" fill="${ativa ? COR.destaque : feita ? '#1C2230' : COR.cartao}" stroke="${ativa ? COR.destaque : COR.borda}"/>`;
+    s += texto(x + 14, 61, `${i + 1} ${nome}`, { tam: 13.5, peso: 600, cor: ativa ? COR.fundo : feita ? COR.texto : COR.fraco });
+    x += largura + 8;
+  });
+
+  // A máquina.
+  s += `<rect x="30" y="96" width="1140" height="450" rx="18" fill="#0E1118" stroke="${COR.borda}" stroke-width="1.5"/>`;
+  s += texto(50, 117, 'UMA MÁQUINA · LINUX NATIVO · NÚCLEOS EXCLUSIVOS POR COMPONENTE', { tam: 11.5, cor: COR.fraco, fonte: MONO, esp: 1 });
+
+  // Ligações de controle do runner.
+  const pRunnerBanco = [[280, 160], [930, 160]];
+  const pRunnerApi = [[280, 190], [600, 190], [600, 200]];
+  const pRunnerK6 = [[170, 216], [170, 262]];
+  const pRunnerResultados = [[60, 196], [46, 196], [46, 595], [300, 595]];
+  const controle = (pontos, ativo) => caminho(d(pontos), { cor: ativo ? COR.roxo : COR.linha, largura: ativo ? 2 : 1.4, tracejado: '6 6', deslocamento: -t * 30, opac: ativo ? 1 : 0.7 });
+  s += controle(pRunnerBanco, atual === 0);
+  s += controle(pRunnerApi, atual === 1);
+  s += controle(pRunnerK6, atual === 2);
+  s += controle(pRunnerResultados, atual === 4);
+  s += texto(605, 153, 'restaura o banco', { tam: 12, cor: atual === 0 ? COR.roxo : COR.fraco, ancora: 'middle' });
+
+  // Caminhos de dados.
+  const pK6Api = [[280, 304], [450, 304]];
+  const pApiK6 = [[450, 326], [280, 326]];
+  const pApiBanco = [[750, 236], [930, 204]];
+  const pBancoApi = [[930, 222], [750, 254]];
+  const pLlmApi = [[930, 344], [750, 344]];
+  const pApiK6Token = [[450, 348], [280, 348]];
+  for (const p of [pK6Api, pApiK6, pApiBanco, pBancoApi, pLlmApi, pApiK6Token]) s += caminho(d(p), { opac: 0.55 });
+  s += texto(365, 294, 'HTTP', { tam: 11.5, cor: COR.fraco, ancora: 'middle', fonte: MONO });
+  s += texto(840, 206, '20 conexões', { tam: 11.5, cor: COR.fraco, ancora: 'middle', fonte: MONO });
+  s += texto(840, 334, 'SSE', { tam: 11.5, cor: COR.fraco, ancora: 'middle', fonte: MONO });
+
+  // Componentes.
+  s += cartao(60, 124, 220, 92, { titulo: 'Runner', sub: 'orquestra cada rodada', etiqueta: 'Python', ativo: atual === 0 || atual === 1 || atual === 4 ? 1 : 0, cor: COR.roxo });
+  s += cartao(60, 262, 220, 132, { titulo: 'k6', sub: 'gerador de carga', etiqueta: '6 núcleos P', ativo: naFase(2), cor: COR.azul });
+  s += texto(78, 336, 'taxa constante', { tam: 12.5, cor: COR.fraco });
+  s += cartao(930, 124, 210, 112, { titulo: 'PostgreSQL', sub: 'mesmos dados iniciais', etiqueta: '4 núcleos P', ativo: atual === 0 ? 1 : 0 });
+  s += cartao(930, 284, 210, 112, { titulo: 'LLM falso', sub: '20 tokens em 1 s', etiqueta: '8 núcleos E', ativo: atual === 2 ? fase(t, 6.5, 7) : 0 });
+
+  // Banco restaurado.
+  if (atual === 0) {
+    const f = fase(t, 1.2, 1.8);
+    s += `<g opacity="${f}"><rect x="1042" y="206" width="90" height="20" rx="10" fill="#1B2B12"/>`;
+    s += texto(1087, 220, '✓ restaurado', { tam: 12, cor: COR.destaque, ancora: 'middle', peso: 600 }) + '</g>';
+    s += fluxo(t, 0.2, 1.1, pRunnerBanco, { intervalo: 0.3, viagem: 0.7, cor: COR.roxo });
+  }
+
+  // A API em teste e as stacks.
+  const subindo = atual === 1 ? fase(t, 2.6, 3.4) : 1;
+  const proxima = atual === 4 ? fase(t, 13.6, 14.3) : 0;
+  s += `<g opacity="${atual === 0 ? 0.45 : 1}">`;
+  s += cartao(450, 200, 300, 196, { titulo: 'API em teste', sub: 'uma stack por vez · 2 vCPU · 1 GB', ativo: atual >= 1 && atual <= 2 ? subindo : 0 });
+  STACKS.forEach((nome, i) => {
+    const linha = i < 4 ? 0 : 1;
+    const coluna = i < 4 ? i : i - 4;
+    const largura = 62;
+    const x0 = linha === 0 ? 468 : 468 + 35;
+    const cx = x0 + coluna * (largura + 8);
+    const cy = 268 + linha * 34;
+    const peso = i === 0 ? 1 - proxima : i === 1 ? proxima : 0;
+    const ativo = atual === 0 ? 0 : peso * subindo;
+    s += `<rect x="${cx}" y="${cy}" width="${largura}" height="26" rx="13" fill="${ativo > 0.5 ? COR.destaque : '#1E232E'}" stroke="${ativo > 0.5 ? COR.destaque : COR.borda}"/>`;
+    s += texto(cx + largura / 2, cy + 18, nome, { tam: 12.5, peso: 600, ancora: 'middle', cor: ativo > 0.5 ? COR.fundo : COR.fraco });
+  });
+  if (atual === 1) {
+    const f = fase(t, 3.4, 3.9);
+    s += `<g opacity="${f}">` + texto(468, 378, '✓ /health respondeu · 20 conexões abertas', { tam: 12.5, cor: COR.destaque, peso: 600 }) + '</g>';
+    s += fluxo(t, 2.6, 3.2, pRunnerApi, { intervalo: 0.3, viagem: 0.6, cor: COR.roxo });
+    s += fluxo(t, 3.3, 4.2, pApiBanco, { intervalo: 0.05, viagem: 0.35, cor: COR.azulClaro, tam: 3 });
+  }
+  if (atual === 2) {
+    const aquecendo = t < 6.2;
+    const subida = fase(t, 4.6, 6.2);
+    const taxa = Math.round((27720 + Math.sin(t * 7) * 60) * subida / 10) * 10;
+    const p99 = (3.9 + Math.sin(t * 5) * 0.25).toFixed(1).replace('.', ',');
+    s += texto(468, 362, 'taxa', { tam: 11, cor: COR.fraco });
+    s += texto(468, 382, `${taxa.toLocaleString('pt-BR')} req/s`, { tam: 15, peso: 600, fonte: MONO });
+    s += texto(604, 362, 'p99', { tam: 11, cor: COR.fraco });
+    s += texto(604, 382, `${p99} ms`, { tam: 15, peso: 600, fonte: MONO });
+    s += texto(682, 362, aquecendo ? 'fase' : 'SLO', { tam: 11, cor: COR.fraco });
+    s += texto(682, 382, aquecendo ? 'aquece' : '✓ ok', { tam: 15, peso: 600, cor: aquecendo ? COR.ambar : COR.verde });
+  }
+  s += '</g>';
+
+  // A carga.
+  if (atual === 2) {
+    s += fluxo(t, 4.6, 9.6, pK6Api, { intervalo: 0.12, viagem: 0.45, cor: COR.azul });
+    s += fluxo(t, 5.0, 9.9, pApiBanco, { intervalo: 0.12, viagem: 0.4, cor: COR.azulClaro, tam: 3.2 });
+    s += fluxo(t, 5.3, 9.9, pBancoApi, { intervalo: 0.12, viagem: 0.4, cor: COR.azulClaro, tam: 3.2 });
+    s += fluxo(t, 5.6, 9.9, pApiK6, { intervalo: 0.12, viagem: 0.45, cor: COR.azulClaro });
+    s += fluxo(t, 6.6, 9.7, pLlmApi, { intervalo: 0.1, viagem: 0.5, cor: COR.destaque, forma: 'quadrado', tam: 3.6 });
+    s += fluxo(t, 7.0, 9.9, pApiK6Token, { intervalo: 0.1, viagem: 0.45, cor: COR.destaque, forma: 'quadrado', tam: 3.6 });
+    s += fluxo(t, 4.6, 5.4, pRunnerK6, { intervalo: 0.3, viagem: 0.4, cor: COR.roxo });
+  }
+
+  // Observabilidade.
+  s += `<rect x="60" y="430" width="1080" height="104" rx="14" fill="#0B0E14" stroke="${COR.borda}" stroke-dasharray="4 5"/>`;
+  s += texto(76, 452, 'OBSERVABILIDADE · 4 NÚCLEOS E', { tam: 11.5, cor: COR.fraco, fonte: MONO, esp: 1 });
+  const obs = atual === 3 ? 1 : 0;
+  const pequeno = (x0, w, titulo, sub, ativo) => mini(x0, 462, w, 60, titulo, sub, ativo, COR.ambar);
+  s += pequeno(76, 196, 'Grafana', 'painel ao vivo', obs);
+  s += pequeno(310, 190, 'Prometheus', 'guarda as séries', obs);
+  s += pequeno(520, 160, 'cAdvisor', 'CPU e memória', obs);
+  s += pequeno(930, 210, 'postgres_exporter', 'conexões e locks', obs);
+  const pApiCad = [[600, 396], [600, 462]];
+  const pBancoExp = [[1140, 180], [1158, 180], [1158, 492], [1140, 492]];
+  const pCadProm = [[520, 492], [500, 492]];
+  const pExpProm = [[1035, 522], [1035, 529], [405, 529], [405, 522]];
+  const pPromGraf = [[310, 492], [272, 492]];
+  for (const p of [pApiCad, pBancoExp, pCadProm, pExpProm, pPromGraf]) s += caminho(d(p), { opac: 0.5, cor: obs ? '#6B5A2E' : COR.linha });
+  if (atual === 3) {
+    for (const [x0, y0, w, h] of [[60, 262, 220, 132], [450, 200, 300, 196], [930, 124, 210, 112], [930, 284, 210, 112]]) s += pulso(t, 10, x0, y0, w, h, COR.ambar);
+    s += fluxo(t, 10.1, 12.2, pApiCad, { intervalo: 0.2, viagem: 0.35, cor: COR.ambar });
+    s += fluxo(t, 10.1, 12.2, pBancoExp, { intervalo: 0.2, viagem: 0.7, cor: COR.ambar });
+    s += fluxo(t, 10.5, 12.3, pCadProm, { intervalo: 0.2, viagem: 0.15, cor: COR.ambar });
+    s += fluxo(t, 10.8, 12.3, pExpProm, { intervalo: 0.2, viagem: 0.9, cor: COR.ambar });
+    s += fluxo(t, 11.0, 12.4, pPromGraf, { intervalo: 0.2, viagem: 0.15, cor: COR.ambar });
+  }
+  // O painel do Grafana cresce enquanto as métricas chegam.
+  const barras = [0.55, 0.8, 0.45, 0.95, 0.7];
+  barras.forEach((v, i) => {
+    const crescer = atual === 3 ? fase(t, 11 + i * 0.15, 11.6 + i * 0.15) : atual === 4 ? 1 : 0.35;
+    const h = 22 * v * crescer;
+    s += `<rect x="${196 + i * 13}" y="${508 - h}" width="9" height="${h}" rx="2" fill="${COR.ambar}" opacity="${atual >= 3 ? 1 : 0.5}"/>`;
+  });
+
+  // Resultados, fora da máquina.
+  const saida = (x0, titulo, sub, inicio) => {
+    const f = atual === 4 ? fase(t, inicio, inicio + 0.5) : 0;
+    return mini(x0, 562, 180, 66, titulo, sub, f, COR.destaque);
+  };
+  s += saida(300, 'results/', 'JSON bruto', 12.9);
+  s += saida(530, 'report/', 'gráficos', 13.4);
+  s += saida(760, 'site', 'GitHub Pages', 13.9);
+  s += caminho(d([[480, 595], [530, 595]]), { opac: 0.6 });
+  s += caminho(d([[710, 595], [760, 595]]), { opac: 0.6 });
+  if (atual === 4) {
+    s += fluxo(t, 12.5, 13.2, pRunnerResultados, { intervalo: 0.25, viagem: 0.6, cor: COR.roxo });
+    s += fluxo(t, 13.1, 13.7, [[480, 595], [530, 595]], { intervalo: 0.2, viagem: 0.2, cor: COR.destaque });
+    s += fluxo(t, 13.6, 14.2, [[710, 595], [760, 595]], { intervalo: 0.2, viagem: 0.2, cor: COR.destaque });
+    const f = fase(t, 13.9, 14.4);
+    s += `<g opacity="${f}">` + texto(468, 378, '→ próxima stack: Rust', { tam: 12.5, cor: COR.destaque, peso: 600 }) + '</g>';
+  }
+
+  // Legenda.
+  s += `<rect x="970" y="562" width="200" height="66" rx="12" fill="${COR.cartao}" stroke="${COR.borda}"/>`;
+  const legenda = [[COR.azul, 'requisição'], [COR.destaque, 'token SSE'], [COR.ambar, 'métrica'], [COR.roxo, 'controle']];
+  legenda.forEach(([cor, nome], i) => {
+    const lx = 986 + (i % 2) * 94;
+    const ly = 586 + Math.floor(i / 2) * 26;
+    s += i === 1 ? `<rect x="${lx - 4}" y="${ly - 8}" width="8" height="8" rx="2" fill="${cor}"/>` : `<circle cx="${lx}" cy="${ly - 4}" r="4.5" fill="${cor}"/>`;
+    s += texto(lx + 10, ly, nome, { tam: 12, cor: COR.fraco });
+  });
+
+  // Legenda da etapa atual.
+  const entrada = fase(t, ini, ini + 0.35) * (1 - fase(t, fim - 0.25, fim));
+  s += `<rect x="30" y="648" width="1140" height="56" rx="14" fill="${COR.cartao}" stroke="${COR.borda}"/>`;
+  s += `<circle cx="62" cy="676" r="15" fill="${COR.destaque}"/>`;
+  s += texto(62, 681, String(atual + 1), { tam: 15, peso: 700, cor: COR.fundo, ancora: 'middle' });
+  s += `<g opacity="${0.15 + 0.85 * entrada}">`;
+  s += texto(90, 670, FASES[atual][2], { tam: 16, peso: 700 });
+  s += texto(90, 692, FASES[atual][3], { tam: 13.5, cor: COR.fraco });
+  s += '</g>';
+  // Progresso do loop.
+  s += `<rect x="30" y="712" width="${1140 * (t / DURACAO)}" height="3" rx="1.5" fill="${COR.destaque}" opacity="0.7"/>`;
+  return s + '</svg>';
+}
+
+const parametros = new URLSearchParams(location.search);
+const caixa = document.getElementById('quadros');
+if (parametros.has('inicio')) {
+  const inicio = Number(parametros.get('inicio'));
+  const quantos = Number(parametros.get('quantos') || 1);
+  caixa.innerHTML = Array.from({ length: quantos }, (_, i) => quadro((inicio + i) / FPS)).join('');
+} else {
+  const comeco = performance.now();
+  const tocar = () => {
+    caixa.innerHTML = quadro(((performance.now() - comeco) / 1000) % DURACAO);
+    requestAnimationFrame(tocar);
+  };
+  tocar();
+}
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ x-api: &api
     PORT: "8080"
     DATABASE_URL: postgres://arena:arena@postgres:5432/arena
     DB_POOL_SIZE: "20"
+    LLM_URL: http://llm:8090/stream
   ports:
     - "127.0.0.1:8080:8080"
   networks:
@@ -16,6 +17,8 @@ x-api: &api
   depends_on:
     postgres:
       condition: service_healthy
+    llm:
+      condition: service_started
 
 services:
   postgres:
@@ -37,6 +40,13 @@ services:
       timeout: 3s
       retries: 30
 
+  # S6: devolve um texto fixo em streaming, 20 eventos a cada 50 ms (1 s).
+  llm:
+    build: llm-falso
+    environment:
+      TOKENS: "20"
+      INTERVALO_MS: "50"
+
   api-go:
     <<: *api
     profiles: [go]
@@ -56,6 +66,22 @@ services:
     <<: *api
     profiles: [bun]
     build: ../impls/bun
+
+  # Experimento Express × Fastify × Hono: o mesmo código da api-node, com outro
+  # framework. Construídas a partir de impls/, para usar o código comum.
+  api-node-express:
+    <<: *api
+    profiles: [node-express]
+    build:
+      context: ../impls
+      dockerfile: node-express/Dockerfile
+
+  api-node-hono:
+    <<: *api
+    profiles: [node-hono]
+    build:
+      context: ../impls
+      dockerfile: node-hono/Dockerfile
 
   api-python:
     <<: *api

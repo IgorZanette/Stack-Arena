@@ -47,6 +47,8 @@ async function coordenar(): Promise<void> {
 async function atender(): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL não definida');
+  const llmUrl = process.env.LLM_URL;
+  if (!llmUrl) throw new Error('LLM_URL não definida');
 
   const sql = await abrirPool(url, conexoes);
   const servidor = Bun.serve({
@@ -55,7 +57,7 @@ async function atender(): Promise<void> {
     maxRequestBodySize: 64 * 1024,
     // Por padrão, o Bun fecha conexões paradas há 10 s; as outras stacks as mantêm.
     idleTimeout: 0,
-    fetch: criarApi(new Banco(sql)).fetch,
+    fetch: criarApi(new Banco(sql), llmUrl).fetch,
   });
   console.log(`processo ${process.pid} ouvindo em :${porta}`);
 

@@ -13,6 +13,7 @@ make api-testar STACK=java
 | `Api.java` | Rotas e login |
 | `Entrada.java` | Leitura e validação dos corpos |
 | `Banco.java` | SQL de referência e transação |
+| `Assistente.java` | Repasse do streaming do LLM (S6) |
 | `Modelos.java` | Formatos do JSON |
 | `Erros.java`, `ErroDaApi.java` | Erros do contrato |
 
@@ -28,5 +29,6 @@ Os arquivos ficam em `src/main/java/arena/`.
 - **Tomcat sem limite de requisições por conexão.** O padrão fecharia a conexão a cada 100, e o k6 mediria reconexões.
 - **Heap em 60% da memória e coletor G1.** Abaixo de 2 GB, a JVM escolheria o Serial, de uma thread só.
 - **Aquecimento.** O JIT compila o código quente nos primeiros segundos de carga. O aquecimento de 60 s da medição cobre isso, como cobre o do Node e o do Bun.
+- **Streaming com o `HttpClient` do JDK**, lendo o corpo do LLM e escrevendo na resposta com `flush` a cada pedaço. A thread virtual fica parada na leitura sem prender um núcleo.
 
 O compilador roda com `-Xlint:all -Werror`: qualquer aviso interrompe o build.

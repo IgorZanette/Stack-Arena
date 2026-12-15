@@ -4,11 +4,14 @@ const httpz = @import("httpz");
 const pg = @import("pg");
 
 const banco = @import("banco.zig");
+const Llm = @import("assistente.zig").Llm;
 const entrada = @import("entrada.zig");
 
 pub const App = struct {
     pool: *pg.Pool,
     io: std.Io,
+    alocador: std.mem.Allocator,
+    llm: *Llm,
     /// Uma permissão por CPU: são no máximo tantos hashes ao mesmo tempo.
     bcrypt: std.Io.Semaphore,
 

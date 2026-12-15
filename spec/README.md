@@ -22,6 +22,7 @@ make banco-consistencia  # confere saldos e limites
 | `PORT` | `8080` |
 | `DATABASE_URL` | obrigatória |
 | `DB_POOL_SIZE` | `20`, somando todos os processos da API |
+| `LLM_URL` | obrigatória; no compose, `http://llm:8090/stream` |
 
 ## SQL de referência
 
@@ -70,6 +71,17 @@ O `UPDATE` vem primeiro porque trava a conta e confere o limite no mesmo passo. 
 ```sql
 SELECT id, nome, senha_hash FROM contas WHERE email = $1;
 ```
+
+## Streaming do assistente
+
+`GET /assistente/stream` faz `GET` em `LLM_URL` e repassa o corpo ao cliente, com `Content-Type: text/event-stream`.
+
+- **Sem alterar:** os bytes saem como chegaram. O S6 mede conexões longas e espera de I/O; ler JSON já é medido no S2 e no S5.
+- **Sem juntar:** cada pedaço vai ao cliente assim que chega. Uma API que espera o fim da resposta reprova no teste de contrato.
+- **Depois do LLM:** o status e os cabeçalhos só saem depois que o LLM responde. Assim, o tempo até o primeiro byte é o tempo até o primeiro token, e uma falha antes disso ainda pode virar `500 erro_interno`.
+- **Conexões reaproveitadas:** o cliente HTTP mantém as conexões com o LLM abertas entre as requisições, sem limite menor que o de conversas simultâneas.
+
+O LLM falso, em `infra/llm-falso`, manda 20 eventos, um a cada 50 ms, e termina com `data: [DONE]`. Os cabeçalhos dele saem junto com o primeiro evento.
 
 ## Erros
 

@@ -4,7 +4,7 @@ import type { Banco } from './banco.ts';
 import { ErroDaApi } from './erros.ts';
 import { lerContaId, lerLogin, lerNovaTransacao } from './validacao.ts';
 
-export function criarApi(banco: Banco): Hono {
+export function criarApi(banco: Banco, llmUrl: string): Hono {
   const api = new Hono();
 
   api.onError((erro, c) => {
@@ -31,6 +31,16 @@ export function criarApi(banco: Banco): Hono {
       throw new ErroDaApi(401, 'credenciais_invalidas');
     }
     return c.json({ conta_id: credencial.id, nome: credencial.nome });
+  });
+
+  // O status só sai depois da resposta do LLM; daí em diante, cada pedaço segue
+  // assim que chega. Se o cliente desistir, a chamada ao LLM é cancelada junto.
+  api.get('/assistente/stream', async (c) => {
+    const llm = await fetch(llmUrl, { signal: c.req.raw.signal });
+    if (!llm.ok || !llm.body) throw new Error(`LLM respondeu ${llm.status}`);
+    return new Response(llm.body, {
+      headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' },
+    });
   });
 
   return api;

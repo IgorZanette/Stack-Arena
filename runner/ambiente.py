@@ -4,7 +4,9 @@ import json
 import os
 import platform
 import subprocess
+import threading
 import time
+from datetime import datetime
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -66,9 +68,9 @@ def conferir_isolamento(stack):
         raise Falha(f"api-{stack} não tem núcleos e memória em infra/compose.medicao.yaml")
 
 
-def api_responde():
+def api_responde(timeout=2):
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=2) as r:
+        with urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=timeout) as r:
             return r.status == 200
     except OSError:
         return False
@@ -89,9 +91,48 @@ def derrubar_api(stack):
     compose("rm", "--stop", "--force", f"api-{stack}", stack=stack)
 
 
-def gerar_carga(cenario, taxa, aquecimento, duracao):
+def partida(stack):
+    """Milissegundos entre o início do processo da API e a primeira resposta do /health.
+
+    A sondagem começa antes de o container subir: o `compose up` demora mais que a
+    partida das stacks mais rápidas.
+    """
+    derrubar_api(stack)
+    respondeu = {}
+
+    def sondar():
+        limite = time.monotonic() + 120
+        while time.monotonic() < limite:
+            if api_responde(timeout=0.5):
+                respondeu["em"] = time.time()
+                return
+            time.sleep(0.002)
+
+    sonda = threading.Thread(target=sondar, daemon=True)
+    sonda.start()
+    compose("up", "-d", "--force-recreate", "--no-deps", f"api-{stack}", stack=stack)
+    sonda.join()
+    if "em" not in respondeu:
+        raise Falha(f"api-{stack} não respondeu em 120 s")
+    container = compose("ps", "-q", f"api-{stack}", stack=stack).strip()
+    iniciado = executar(["docker", "inspect", "-f", "{{.State.StartedAt}}", container]).strip()
+    # O Docker dá nanossegundos; o Python lê até microssegundos.
+    segundos, _, fracao = iniciado.rstrip("Z").partition(".")
+    inicio = datetime.fromisoformat(f"{segundos}.{(fracao + '000000')[:6]}+00:00").timestamp()
+    return (respondeu["em"] - inicio) * 1000
+
+
+def tamanho_da_imagem(stack):
+    """Bytes da imagem da API; a imagem é construída aqui, então vem do container."""
+    container = compose("ps", "-q", f"api-{stack}", stack=stack).strip()
+    imagem = executar(["docker", "inspect", "-f", "{{.Image}}", container]).strip()
+    return int(executar(["docker", "image", "inspect", "-f", "{{.Size}}", imagem]).strip())
+
+
+def gerar_carga(cenario, taxa, aquecimento, duracao, **extras):
     """Roda o k6 e devolve as métricas e o instante em que ele terminou."""
     variaveis = {"CENARIO": cenario, "TAXA": taxa, "AQUECIMENTO": aquecimento, "DURACAO": duracao}
+    variaveis.update({nome.upper(): valor for nome, valor in extras.items()})
     opcoes = [parte for nome, valor in variaveis.items() for parte in ("-e", f"{nome}={valor}")]
     saida = compose("run", "--rm", "-T", *opcoes, "carga", stack="carga")
     try:
@@ -109,13 +150,23 @@ def consultar(expressao, instante):
         return json.load(r)["data"]["result"]
 
 
+def memoria(stack, segundos=5):
+    """Memória média da API nos últimos segundos, em bytes."""
+    rotulo = "container_label_com_docker_compose_service"
+    expressao = f'avg_over_time(container_memory_working_set_bytes{{{rotulo}="api-{stack}"}}[{segundos}s])'
+    resultado = consultar(f"sum({expressao})", time.time())
+    if not resultado:
+        raise Falha(f"sem medida de memória da api-{stack}")
+    return float(resultado[0]["value"][1])
+
+
 def recursos(stack, fim, duracao):
-    """Uso de CPU, memória e banco durante a fase de medição."""
+    """Uso de CPU, memória e banco durante a fase medida, que termina em `fim`."""
     # Descarta as pontas: o início da medição e o encerramento do k6.
     instante = fim - 3
     janela = f"{max(duracao - 5, 5)}s"
     rotulo = "container_label_com_docker_compose_service"
-    filtro = f'{{{rotulo}=~"api-{stack}|postgres|carga"}}'
+    filtro = f'{{{rotulo}=~"api-{stack}|postgres|carga|llm"}}'
 
     def por_servico(expressao):
         resultado = consultar(f"sum by ({rotulo}) ({expressao})", instante)
@@ -136,6 +187,11 @@ def recursos(stack, fim, duracao):
         "transacoes_do_banco_por_segundo": numero(
             f'rate(pg_stat_database_xact_commit{{datname="arena"}}[{janela}])'
         ),
+        # Vem de infra/observabilidade/postgres-consultas.yaml; no S3 é o que separa as stacks.
+        "sessoes_esperando_lock_media": numero(
+            f'avg_over_time(sum(pg_espera_sessoes{{tipo="Lock"}})[{janela}:1s])'
+        ),
+        "deadlocks": numero(f'increase(pg_stat_database_deadlocks{{datname="arena"}}[{janela}])'),
     }
 
 
@@ -207,4 +263,5 @@ def versao_do_codigo():
 
 def imagens():
     servicos = json.loads(compose("config", "--format", "json", stack="carga"))["services"]
-    return {nome: s["image"] for nome, s in sorted(servicos.items())}
+    # O LLM falso é construído aqui, a partir do código do commit registrado.
+    return {nome: s.get("image", "construída do código") for nome, s in sorted(servicos.items())}

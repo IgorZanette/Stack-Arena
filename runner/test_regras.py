@@ -3,6 +3,7 @@ import unittest
 from regras import (
     alternar,
     banco_saturado,
+    LONGE,
     buscar_capacidade,
     dentro_do_slo,
     extrair,
@@ -40,7 +41,7 @@ class Busca(unittest.TestCase):
         for inicial in (9_000, 12_345, 15_000):
             with self.subTest(inicial):
                 taxas = []
-                achada = buscar_capacidade(lambda t: taxas.append(t) or t <= 12_345, inicial, fator=1.2)
+                achada = buscar_capacidade(lambda t: taxas.append(t) or t <= 12_345, inicial, fator=1.1)
                 self.assertAlmostEqual(achada, 12_345, delta=12_345 * 0.06)
                 self.assertLess(max(taxas), 12_345 * 1.3)
 
@@ -59,6 +60,13 @@ class Busca(unittest.TestCase):
             return taxa <= 10_000 and repetida
 
         self.assertGreaterEqual(buscar_capacidade(falha_na_primeira_vez, 2000), 9_400)
+
+    def test_reprovacao_longe_do_slo_nao_se_repete(self):
+        for reprovada, vezes in ((False, 2), (LONGE, 1)):
+            with self.subTest(reprovada):
+                avaliadas = []
+                buscar_capacidade(lambda t: avaliadas.append(t) or (t <= 10_000 or reprovada), 2000)
+                self.assertEqual(avaliadas.count(16_000), vezes)
 
 
 class Slo(unittest.TestCase):
@@ -94,13 +102,16 @@ class Comparacao(unittest.TestCase):
 
 class Rodada(unittest.TestCase):
     def test_gerador_saturado_ou_sem_medida_descarta(self):
-        self.assertEqual(problemas_da_rodada(medida(), 6), [])
-        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"api": 1, "carga": 3.7}}), 6))
-        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"carga": 1}}), 6))
-        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {}}), 6))
+        gerador = {"carga": 6, "llm": 8}
+        self.assertEqual(problemas_da_rodada(medida(), gerador), [])
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"api": 1, "carga": 3.7}}), gerador))
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"carga": 1}}), gerador))
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {}}), gerador))
+        # S6: o LLM falso também faz o papel do cliente.
+        self.assertTrue(problemas_da_rodada(medida(recursos={"cpu": {"api": 1, "carga": 1, "llm": 5}}), gerador))
 
     def test_api_lenta_e_resultado_e_nao_descarte(self):
-        self.assertEqual(problemas_da_rodada(medida(latencia_ms={"p(99)": 900}, perdidas=50), 6), [])
+        self.assertEqual(problemas_da_rodada(medida(latencia_ms={"p(99)": 900}, perdidas=50), {"carga": 6}), [])
 
     def test_resumo_usa_a_mediana(self):
         resumo = resumir([medida(goodput=g) for g in (100, 101, 500)])
@@ -125,6 +136,21 @@ class Extracao(unittest.TestCase):
         self.assertEqual((r["vazao"], r["goodput"], r["perdidas"]), (100, 90, 2))
         self.assertEqual(r["latencia_por_operacao_ms"], {"extrato": {"p(99)": 6}})
 
+    def test_conversa_cortada_conta_como_erro(self):
+        # S6: 10% de falhas HTTP e, das respostas 200, metade terminou sem o [DONE].
+        r = extrair(
+            {
+                "http_reqs{scenario:medicao}": {"values": {"count": 1000}},
+                "http_req_failed{scenario:medicao}": {"values": {"rate": 0.1}},
+                "incompletas{scenario:medicao}": {"values": {"rate": 0.5}},
+                "http_req_waiting{scenario:medicao}": {"values": {"p(99)": 25}},
+            },
+            duracao=10,
+        )
+        self.assertAlmostEqual(r["taxa_de_erros"], 0.55)
+        self.assertAlmostEqual(r["goodput"], 45)
+        self.assertEqual(r["primeiro_byte_ms"], {"p(99)": 25})
+
 
 class Nucleos(unittest.TestCase):
     # i7-14700KF: 8 núcleos P com 2 threads (0 a 15) e 12 núcleos E (16 a 27).
@@ -136,7 +162,8 @@ class Nucleos(unittest.TestCase):
             "CPUS_API": "2,4",
             "CPUS_POSTGRES": "6-9",
             "CPUS_CARGA": "10-15",
-            "CPUS_OBSERVABILIDADE": "16-27",
+            "CPUS_OBSERVABILIDADE": "16-19",
+            "CPUS_LLM": "20-27",
             **mudancas,
         }
         return problemas_dos_nucleos({n: lista_de_cpus(v) for n, v in mapa.items()}, self.P, self.IRMAOS)
@@ -147,7 +174,8 @@ class Nucleos(unittest.TestCase):
     def test_recusa_mapas_errados(self):
         errados = {
             "dois threads do mesmo núcleo": {"CPUS_API": "2,3"},
-            "núcleo E no caminho medido": {"CPUS_API": "2,16", "CPUS_OBSERVABILIDADE": "17-27"},
+            "núcleo E no caminho medido": {"CPUS_API": "2,16", "CPUS_OBSERVABILIDADE": "17-19"},
+            "LLM dividindo núcleo com a observabilidade": {"CPUS_LLM": "19-27"},
             "núcleo físico dividido": {"CPUS_POSTGRES": "5,7"},
             "CPU que não existe": {"CPUS_CARGA": "30-35"},
         }

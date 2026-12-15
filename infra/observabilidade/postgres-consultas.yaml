@@ -1,0 +1,18 @@
+# Consultas extras do postgres_exporter. As padrão não dizem o que as conexões
+# ativas estão esperando; no S3, a diferença entre CPU e lock é o resultado.
+pg_espera:
+  # Os tipos são fixos para a série existir, com zero, mesmo sem sessão ativa.
+  query: |
+    SELECT t.tipo, count(a.pid) AS sessoes
+    FROM (VALUES ('CPU'), ('Lock'), ('LWLock'), ('IO'), ('Client'), ('IPC')) AS t (tipo)
+    LEFT JOIN pg_stat_activity AS a
+      ON coalesce(a.wait_event_type, 'CPU') = t.tipo
+      AND a.datname = 'arena' AND a.state = 'active' AND a.pid <> pg_backend_pid()
+    GROUP BY t.tipo
+  metrics:
+    - tipo:
+        usage: LABEL
+        description: O que a sessão espera; CPU quando não espera nada
+    - sessoes:
+        usage: GAUGE
+        description: Sessões ativas no banco da API

@@ -4,6 +4,7 @@ const httpz = @import("httpz");
 const pg = @import("pg");
 
 const api = @import("api.zig");
+const assistente = @import("assistente.zig");
 
 // O http.zig registra uma linha por thread ao encerrar.
 pub const std_options: std.Options = .{
@@ -23,6 +24,12 @@ pub fn main(init: std.process.Init) !void {
         std.log.err("DATABASE_URL não definida", .{});
         return error.Configuracao;
     };
+    const llm_url = ambiente.get("LLM_URL") orelse {
+        std.log.err("LLM_URL não definida", .{});
+        return error.Configuracao;
+    };
+    var llm = try assistente.Llm.init(io, alocador, llm_url);
+    defer llm.deinit();
 
     // Abre todas as conexões já na partida: todas as stacks medem com o mesmo
     // número de conexões abertas.
@@ -33,7 +40,13 @@ pub fn main(init: std.process.Init) !void {
     defer pool.deinit();
 
     const cpus: u16 = @intCast(std.Thread.getCpuCount() catch 1);
-    var app = api.App{ .pool = pool, .io = io, .bcrypt = .{ .permits = cpus } };
+    var app = api.App{
+        .pool = pool,
+        .io = io,
+        .alocador = alocador,
+        .llm = &llm,
+        .bcrypt = .{ .permits = cpus },
+    };
 
     var servidor = try httpz.Server(*api.App).init(io, alocador, .{
         .address = .all(@intCast(porta)),
@@ -50,6 +63,7 @@ pub fn main(init: std.process.Init) !void {
     rotas.get("/contas/:id/extrato", api.extrato, .{});
     rotas.post("/contas/:id/transacoes", api.transacoes, .{});
     rotas.post("/auth/login", api.login, .{});
+    rotas.get("/assistente/stream", assistente.stream, .{});
 
     // Termina as requisições em andamento e sai de listen().
     servidor_ativo = &servidor;

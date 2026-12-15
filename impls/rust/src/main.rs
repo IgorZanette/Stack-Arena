@@ -1,6 +1,7 @@
 //! API do Stack-Arena em Rust, com Axum e SQLx.
 
 mod api;
+mod assistente;
 mod banco;
 mod modelos;
 
@@ -13,7 +14,7 @@ use tokio::{
     signal::unix::{SignalKind, signal},
 };
 
-use crate::banco::Banco;
+use crate::{api::Estado, assistente::Llm, banco::Banco};
 
 type Resultado<T> = Result<T, Box<dyn Error>>;
 
@@ -32,6 +33,7 @@ fn main() -> Resultado<()> {
 
 async fn executar() -> Resultado<()> {
     let url = env::var("DATABASE_URL").map_err(|_| "DATABASE_URL não definida")?;
+    let llm = Llm::new(env::var("LLM_URL").map_err(|_| "LLM_URL não definida")?)?;
     let porta: u16 = numero("PORT", 8080)?;
     let conexoes: u32 = numero("DB_POOL_SIZE", 20)?;
 
@@ -53,7 +55,11 @@ async fn executar() -> Resultado<()> {
         });
     eprintln!("ouvindo em :{porta}");
 
-    axum::serve(ouvinte, api::rotas(Banco::new(pool.clone())))
+    let estado = Estado {
+        banco: Banco::new(pool.clone()),
+        llm,
+    };
+    axum::serve(ouvinte, api::rotas(estado))
         .with_graceful_shutdown(pedido_de_parada())
         .await?;
     pool.close().await;

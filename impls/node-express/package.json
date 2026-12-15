@@ -1,0 +1,26 @@
+{
+  "name": "api-node-express",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "bcrypt": "6.0.0",
+    "express": "5.3.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.0.0",
+    "@types/pg": "^8.0.0",
+    "typescript": "7.0.2"
+  }
+}

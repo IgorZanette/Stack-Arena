@@ -1,0 +1,26 @@
+{
+  "name": "api-node-hono",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "bcrypt": "6.0.0",
+    "hono": "5.0.2",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
+    "@types/node": "^26.0.0",
+    "@types/pg": "^8.0.0",
+    "typescript": "7.0.2"
+  }
+}

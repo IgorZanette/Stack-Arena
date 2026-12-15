@@ -1,8 +1,10 @@
 # Stack-Arena
 
+**Português** | [English](README.en.md)
+
 **Mesma API, mesmas regras, mesmos recursos.** Um benchmark aberto e reproduzível de Go, Rust, Zig, Java, Node.js, Bun e Python.
 
-> **Status: em desenvolvimento, ainda sem resultados.** As APIs das sete stacks e a esteira de medição estão prontas. Falta a medição oficial, em Linux nativo. A Entrega 1 mede Go, Rust, Node.js e Bun; Java, Python e Zig entram nas medições das próximas entregas.
+> **Status: em desenvolvimento, ainda sem resultados.** As APIs das sete stacks e a esteira de medição estão prontas. Falta a medição oficial, em Linux nativo: uma só, com as sete stacks, da qual cada entrega publica uma parte.
 
 ## A pergunta
 
@@ -12,9 +14,9 @@ O resultado principal será a **capacidade sob SLO**: a maior vazão que a stack
 
 ## Arquitetura
 
-![Arquitetura planejada: o k6 envia carga para uma API por vez, que usa PostgreSQL e um LLM falso; o runner orquestra as rodadas e grava os resultados](docs/img/arquitetura.svg)
+![Animação da medição em cinco etapas: o runner restaura o PostgreSQL, sobe uma API por vez, o k6 aplica a carga com o LLM falso no streaming, cAdvisor e postgres_exporter coletam as métricas para o Prometheus e o Grafana, e o resultado vai para results/, report/ e o site](docs/img/arquitetura.gif)
 
-Tudo roda na mesma máquina, com Linux nativo e núcleos de CPU exclusivos para cada componente. O diagrama mostra a versão completa: a primeira entrega usa quatro das sete stacks e não inclui o LLM falso, um servidor que imita o ritmo de resposta de uma IA.
+Tudo roda na mesma máquina, com Linux nativo e núcleos de CPU exclusivos para cada componente. A animação mostra a versão completa: a primeira entrega usa quatro das sete stacks e não inclui o LLM falso, um servidor que imita o ritmo de resposta de uma IA.
 
 O runner mede uma stack por vez: restaura o banco, sobe e aquece a API, aplica a carga e guarda os dados brutos. As stacks se alternam a cada repetição.
 
@@ -54,7 +56,8 @@ A API simula um banco digital fictício, com contas, transações, login e um as
 - **Mesmo trabalho:** SQL puro, mesmo custo de bcrypt e mesmos dados iniciais.
 - **Modo produção:** build de release, sem debug e sem log por requisição.
 - **Carga em modelo aberto:** taxa de chegada constante, para não esconder a latência na saturação.
-- **Repetições:** 3 buscas da capacidade e 5 rodadas na mesma taxa para todas, com mediana, dispersão e dados brutos publicados.
+- **Repetições:** 3 buscas da capacidade e 3 rodadas na mesma taxa para todas, com mediana, dispersão e dados brutos publicados.
+- **Uma medição só:** as sete stacks e todos os cenários são medidos juntos, uma vez, e cada entrega publica uma parte desses dados.
 - **Rápido e correto:** a stack que falhar na checagem de consistência é desclassificada naquele cenário.
 
 ## Como rodar
@@ -88,25 +91,26 @@ Esses comandos não medem desempenho. A medição oficial, `make medir`, só rod
 ```
 stack-arena/
 ├─ spec/            # OpenAPI, regras e seed do banco
-├─ impls/           # uma pasta por stack
+├─ impls/           # uma pasta por stack, mais as variações do Node para o experimento
 ├─ contract-tests/  # testes que toda implementação precisa passar
 ├─ load/            # carga do k6
-├─ infra/           # compose, Postgres, Prometheus e Grafana
+├─ infra/           # compose, LLM falso, Postgres, Prometheus e Grafana
 ├─ runner/          # orquestra a medição e coleta os resultados
+├─ report/          # gera o site com os gráficos
 └─ docs/            # metodologia, decisões e regras de equidade
 ```
 
-Duas pastas ainda serão criadas: `results/`, com os dados brutos da medição, e `report/`, com os gráficos e o site.
+A pasta `results/`, com os dados brutos, será criada pela medição oficial. O site com os gráficos sai de `report/`: `make site-simular` o gera com dados inventados, para ver como fica.
 
 ## Roteiro
 
-Cada entrega termina com os resultados publicados. Uma medição nova só começa depois disso.
+A medição é uma só e roda quando todos os cenários estiverem prontos. Cada entrega publica uma parte dela.
 
 - [ ] **Entrega 1, versão reduzida:** Go, Rust, Node.js e Bun em S1, S2 e S5
 - [ ] **Entrega 2, stacks de mercado:** Python e Java
 - [ ] **Entrega 3, limites:** escrita concorrente, CPU, partida e saturação
 - [ ] **Entrega 4, streaming de IA:** conexões longas
-- [ ] **Entrega 5, Zig e experimentos:** Zig e comparação de frameworks no Node.js
+- [ ] **Entrega 5, Zig e experimentos:** Zig e Express × Fastify × Hono no mesmo Node.js, medidos no fim da mesma medição
 
 As tarefas estão no [plano de ação](PLANO-DE-ACAO.md).
 

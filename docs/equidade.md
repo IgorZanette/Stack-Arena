@@ -14,6 +14,8 @@ Condições iguais para todas as stacks. Se uma regra não puder ser cumprida, a
 | bcrypt | Custo 10 |
 | Extrato | 10 transações |
 | Execução | Build de release, sem modo debug e sem log por requisição |
+| Streaming (S6) | O mesmo LLM falso; os bytes repassados sem alteração, cada pedaço assim que chega |
+| Cliente HTTP (S6) | Conexões com o LLM reaproveitadas, sem limite menor que o de conversas simultâneas |
 
 ## O que cada stack escolhe
 
@@ -38,6 +40,8 @@ Estáveis em 13/12/2026. Cada implementação fixa as suas em lockfile e na tag 
 | Node | 26.15.0 LTS | Fastify 5.12.9, pg 8.23.1 |
 | Bun | 1.4.5 | Hono 5.0.2 |
 
+No experimento de frameworks, as variações do Node usam as mesmas versões do Node, do `pg` e do bcrypt, com Express 5.3.0 ou com Hono 5.0.2 e `@hono/node-server` 2.1.13.
+
 ## Versões de Python, Java e Zig
 
 Estáveis em 15/12/2026. Valem para as entregas em que essas stacks são medidas, salvo atualização, que leva todas as stacks do gráfico a serem medidas de novo.
@@ -47,3 +51,19 @@ Estáveis em 15/12/2026. Valem para as entregas em que essas stacks são medidas
 | Python | 3.15.3 | FastAPI 0.168.1, uvicorn 0.57.0, asyncpg 0.32.0, bcrypt 5.1.0 |
 | Java | Temurin 25.0.5 | Spring Boot 4.2.0, HikariCP 7.1.0, pgjdbc 42.7.15, bcrypt 0.10.2 (at.favre) |
 | Zig | 0.17.1 | http.zig e pg.zig, fixados por commit no `build.zig.zon` |
+
+## Cliente HTTP do S6
+
+Cada stack usa o cliente mais comum no ecossistema dela. Os limites padrão que ficariam abaixo do número de conversas foram removidos, cada um com o motivo no código.
+
+| Stack | Cliente | Ajuste |
+|---|---|---|
+| Go | `net/http` | Conexões ociosas por destino: de 2 para sem limite prático |
+| Rust | reqwest 0.13.5 | Nenhum; já não limita |
+| Node | `fetch` nativo (undici) | Nenhum; já não limita |
+| Bun | `fetch` nativo | Chamadas simultâneas: de 256 para 65.535 (`BUN_CONFIG_MAX_HTTP_REQUESTS`) |
+| Python | aiohttp 3.14.5 | Conexões: de 100 para sem limite |
+| Java | `java.net.http.HttpClient`, com threads virtuais | Nenhum; já não limita |
+| Zig | `std.http.Client` | Conexões ociosas guardadas: de 32 para 65.535 |
+
+Na Zig, cada conversa ganha uma thread própria e termina fechando a conexão com o cliente. É o modelo do http.zig para streaming: as rotas rodam num pool de 32 threads, que conversas de 1 s esgotariam.

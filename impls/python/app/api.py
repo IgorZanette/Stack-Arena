@@ -7,10 +7,11 @@ from contextlib import asynccontextmanager
 import os
 from typing import Any
 
+import aiohttp
 import bcrypt
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.banco import Banco, abrir_pool
@@ -25,14 +26,20 @@ LIMITE_DO_CORPO = 64 * 1024
 _bcrypt = ThreadPoolExecutor(max_workers=1, thread_name_prefix="bcrypt")
 
 banco: Banco
+llm: aiohttp.ClientSession
 
 
 @asynccontextmanager
 async def ciclo(_: FastAPI) -> AsyncIterator[None]:
-    global banco
+    global banco, llm
     pool = await abrir_pool(os.environ["DATABASE_URL"], int(os.environ["CONEXOES"]))
     banco = Banco(pool)
+    # O padrão do aiohttp é de 100 conexões; no S6, cada conversa usa uma.
+    llm = aiohttp.ClientSession(
+        connector=aiohttp.TCPConnector(limit=0), timeout=aiohttp.ClientTimeout()
+    )
     yield
+    await llm.close()
     await pool.close()
 
 
@@ -92,6 +99,28 @@ async def login(dados: Login) -> JSONResponse:
     ):
         raise ErroDaApi(401, "credenciais_invalidas")
     return json({"conta_id": credencial.id, "nome": credencial.nome})
+
+
+@api.get("/assistente/stream")
+async def assistente() -> StreamingResponse:
+    # O status só sai depois da resposta do LLM; daí em diante, cada pedaço segue
+    # assim que chega.
+    resposta = await llm.get(os.environ["LLM_URL"])
+    if resposta.status != 200:
+        resposta.release()
+        raise RuntimeError(f"LLM respondeu {resposta.status}")
+
+    async def repassar() -> AsyncIterator[bytes]:
+        try:
+            async for pedaco in resposta.content.iter_any():
+                yield pedaco
+        finally:
+            # Também se o cliente desistir no meio.
+            resposta.release()
+
+    return StreamingResponse(
+        repassar(), media_type="text/event-stream", headers={"cache-control": "no-cache"}
+    )
 
 
 def conferir_senha(senha: str, hash_: str) -> bool:

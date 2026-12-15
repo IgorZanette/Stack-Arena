@@ -26,6 +26,10 @@ func executar() error {
 	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer parar()
 
+	assistente, err := novoLLM(os.Getenv("LLM_URL"))
+	if err != nil {
+		return err
+	}
 	pool, err := abrirPool(ctx, os.Getenv("DATABASE_URL"), env("DB_POOL_SIZE", "20"))
 	if err != nil {
 		return err
@@ -34,7 +38,7 @@ func executar() error {
 
 	servidor := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
-		Handler:           (&api{banco: &banco{pool: pool}}).rotas(),
+		Handler:           (&api{banco: &banco{pool: pool}, llm: assistente}).rotas(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

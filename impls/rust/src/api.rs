@@ -1,7 +1,7 @@
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{DefaultBodyLimit, Path, State, rejection::BytesRejection},
+    extract::{DefaultBodyLimit, FromRef, Path, State, rejection::BytesRejection},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -10,20 +10,41 @@ use serde::{Serialize, de::DeserializeOwned};
 use tokio::task;
 
 use crate::{
+    assistente::{self, Llm},
     banco::Banco,
     modelos::{Extrato, LoginOk, NovaTransacao, PedidoLogin, TransacaoCriada},
 };
 
 const CORPO_MAXIMO: usize = 64 << 10;
 
-pub fn rotas(banco: Banco) -> Router {
+/// Cada handler pede só a parte do estado que usa.
+#[derive(Clone)]
+pub struct Estado {
+    pub banco: Banco,
+    pub llm: Llm,
+}
+
+impl FromRef<Estado> for Banco {
+    fn from_ref(estado: &Estado) -> Self {
+        estado.banco.clone()
+    }
+}
+
+impl FromRef<Estado> for Llm {
+    fn from_ref(estado: &Estado) -> Self {
+        estado.llm.clone()
+    }
+}
+
+pub fn rotas(estado: Estado) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/contas/{id}/extrato", get(extrato))
         .route("/contas/{id}/transacoes", post(criar_transacao))
         .route("/auth/login", post(login))
+        .route("/assistente/stream", get(assistente::stream))
         .layer(DefaultBodyLimit::max(CORPO_MAXIMO))
-        .with_state(banco)
+        .with_state(estado)
 }
 
 #[derive(Serialize)]

@@ -15,6 +15,7 @@ const corpoMaximo = 64 << 10
 
 type api struct {
 	banco *banco
+	llm   *llm
 }
 
 func (a *api) rotas() http.Handler {
@@ -23,6 +24,7 @@ func (a *api) rotas() http.Handler {
 	mux.HandleFunc("GET /contas/{id}/extrato", a.extrato)
 	mux.HandleFunc("POST /contas/{id}/transacoes", a.criarTransacao)
 	mux.HandleFunc("POST /auth/login", a.login)
+	mux.HandleFunc("GET /assistente/stream", a.assistente)
 	return mux
 }
 

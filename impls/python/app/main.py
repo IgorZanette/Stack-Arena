@@ -47,8 +47,9 @@ def atender(porta: int) -> None:
 def main() -> None:
     porta = numero("PORT", 8080)
     processos = numero("PROCESSOS", 2)
-    if not os.environ.get("DATABASE_URL"):
-        sys.exit("DATABASE_URL não definida")
+    for obrigatoria in ("DATABASE_URL", "LLM_URL"):
+        if not os.environ.get(obrigatoria):
+            sys.exit(f"{obrigatoria} não definida")
     os.environ["CONEXOES"] = str(numero("DB_POOL_SIZE", 20) // processos)
 
     filhos = []

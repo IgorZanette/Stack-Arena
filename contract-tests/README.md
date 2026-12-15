@@ -1,14 +1,15 @@
 # Testes de contrato
 
-Os mesmos para todas as stacks. `make api-testar STACK=go` restaura o banco, sobe a API e roda três etapas:
+Os mesmos para todas as stacks. `make api-testar STACK=go` restaura o banco, sobe a API e roda quatro etapas:
 
 | Etapa | O que verifica |
 |---|---|
 | Contrato (`*.hurl`) | Status, formato, valores e erros de cada endpoint |
+| Streaming (`streaming.sh`) | Os tokens do LLM chegam aos poucos, e não todos no fim |
 | Concorrência (`concorrencia.js`) | 50 clientes disputando 20 contas por 3 s, só com respostas previstas |
 | Consistência (`spec/db/consistencia.sql`) | Saldo igual à soma das transações, sem passar do limite |
 
-As três são necessárias. Uma versão do Go que lia o saldo e gravava depois passou nas duas primeiras sem nenhum erro; só a consistência a reprovou, nas 20 contas.
+Contrato, concorrência e consistência são necessárias juntas. Uma versão do Go que lia o saldo e gravava depois passou nas duas primeiras sem nenhum erro; só a consistência a reprovou, nas 20 contas.
 
 Os números da etapa de concorrência **não são resultado de benchmark**: não há isolamento de CPU, aquecimento nem repetição.
 

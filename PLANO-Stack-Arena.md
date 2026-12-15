@@ -35,7 +35,7 @@ A pergunta do v1 era "qual aguenta mais carga?". A do v2 é: **com os mesmos rec
 | Goodput, p95/p99, conexões ativas no banco, pool fixo, comportamento na saturação | Métricas principais + cenário de saturação (S8) |
 | Mesma topologia e mesmo limite de conexões | Regras de equidade (seção 7), sem gateway no teste principal |
 | Pool de conexões no Go | Pool fixo em todas + experimento variando o pool |
-| Várias rodadas e boxplot | 3 buscas da capacidade e 5 rodadas, com mediana e boxplot |
+| Várias rodadas e boxplot | 3 buscas da capacidade e 3 rodadas, com mediana e boxplot |
 | Fastify ou Hono no lugar do Express | Node com Fastify + experimento Express × Fastify × Hono |
 | Rust e Bun | Os dois entram; Zig também (o Bun é escrito em Zig) |
 | Case real de Python para Go | Métrica "quantas instâncias para atender 10 mil req/s" |
@@ -105,7 +105,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
 8. **Aquecimento:** 60 s descartados antes de medir, por causa do JIT no Java, no V8 e no JavaScriptCore.
 9. **Carga em modelo aberto:** taxa de chegada constante no k6. Com número fixo de threads, o gerador espera cada resposta antes de mandar a próxima e esconde a latência real na saturação (*coordinated omission*).
 10. **Uma máquina, núcleos separados:** tudo roda no mesmo PC, mas cada parte fica presa a núcleos exclusivos (`cpuset`), sem dividir CPU com as outras. Detalhes na seção 8.1.
-11. **Repetições:** 3 buscas da capacidade e 5 rodadas por cenário. Publicar mediana, dispersão e os dados brutos.
+11. **Repetições:** 3 buscas da capacidade e 3 rodadas por cenário. Publicar mediana, dispersão e os dados brutos.
 12. **Revisão cruzada e comunidade:** um revisa a implementação do outro antes das rodadas finais. Depois da publicação, PRs de quem domina cada stack são bem-vindos e entram na medição seguinte.
 
 ## 8. Medição e ferramentas
@@ -122,7 +122,7 @@ Regra: **uma implementação idiomática, de produção, por stack** no ranking 
   2. restaura o banco e aquece;
   3. mede, coleta os dados e derruba tudo, alternando as stacks a cada repetição.
 
-  Na Entrega 1, a estimativa é de ~5 h de máquina. A versão completa ainda precisa ser estimada.
+  A medição roda uma vez, com todas as stacks e cenários. S1, S2 e S5 levam ~45 min por stack, ~6 h com as sete e a taxa própria do grupo da Entrega 1. Com todos os cenários, a estimativa é de 16 h, mais 2h30 do experimento de frameworks do Node, que roda no fim. Tudo pode ser dividido em várias noites: o runner continua de onde parou.
 - **Saída:** `results/<data>/<stack>/<cenário>/<rodada>.json` + `metadata.json` (versões, commit, hardware). Gráficos e site saem só desses arquivos.
 - **Gráficos:**
   - curva latência × vazão (mostra onde cada stack quebra);
@@ -139,8 +139,9 @@ O i7-14700KF tem 8 núcleos P (com hyperthreading, 16 threads) e 12 núcleos E. 
 | API em teste | 2 núcleos P | Um thread de cada núcleo, com o segundo livre: 2 vCPUs |
 | PostgreSQL | 2 núcleos P | |
 | k6 (gerador de carga) | 3 núcleos P | Precisa de CPU forte para não virar gargalo |
-| LLM falso (S6) | 1 núcleo P | |
-| Prometheus, Grafana, cAdvisor, exporters, sistema | Núcleos E | Nada disso entra no caminho da medição |
+| LLM falso (S6) | 8 núcleos E | Faz o papel de um serviço externo e não pode virar gargalo |
+| Prometheus, Grafana, cAdvisor, exporters | 4 núcleos E | Nada disso entra no caminho da medição |
+| Sistema, Docker e runner | 1 núcleo P | |
 
 Regras:
 
@@ -171,7 +172,7 @@ stack-arena/
 
 ## 10. Entregas
 
-O projeto sai em partes. Cada entrega termina publicada, com resultados, site e post, e a seguinte só começa depois disso.
+O projeto sai em partes, todas a partir de uma única medição, feita quando todos os cenários estiverem prontos. Cada entrega publica a sua parte, com resultados, site e post.
 
 | Entrega | Stacks | Cenários |
 |---|---|---|
@@ -183,7 +184,7 @@ O projeto sai em partes. Cada entrega termina publicada, com resultados, site e 
 
 - **A Entrega 1 já é um projeto completo.** Ela é a maior porque inclui a esteira de medição, que as outras reaproveitam.
 - **Medição primeiro:** o problema do v1 estava na forma de medir, não no código. Validar toda a esteira com o Go antes das rodadas finais. As outras APIs podem ser escritas em paralelo.
-- **Comparação justa entre entregas:** as stacks que aparecem no mesmo gráfico são medidas de novo juntas, com as mesmas versões.
+- **Uma medição para todas as entregas:** todas as stacks e cenários são medidos juntos, uma vez, com as mesmas versões. Cada entrega publica uma parte desses dados.
 
 **Divisão sugerida** (qualquer um pode pegar qualquer tarefa):
 
@@ -218,7 +219,7 @@ Não há prazos nem reuniões: cada um avança no próprio ritmo. As tarefas est
 - **Escopo grande:** o projeto sai em entregas (seção 10), e nada novo entra numa entrega em andamento.
 - **Zig instável:** a linguagem é pré-1.0 e as bibliotecas quebram entre versões. Fixar a versão. Se o driver do Postgres não funcionar, o Zig participa só de S1, S6 e S7.
 - **Viés de familiaridade:** revisão cruzada e PRs da comunidade; o que sobrar vira limitação documentada.
-- **Ruído nas medições:** Linux nativo, `cpuset`, 5 rodadas e dispersão publicada.
+- **Ruído nas medições:** Linux nativo, `cpuset`, 3 buscas, 3 rodadas e dispersão publicada.
 - **k6 como gargalo:** com tudo na mesma máquina, o k6 tem só 3 núcleos. Se `dropped_iterations` aparecer ou a CPU do k6 passar de ~60%, o limite medido é dele, e o runner avisa. Um núcleo P a mais não ajudou nos testes.
 - **Memória da JVM:** ajustar `-XX:MaxRAMPercentage` para caber no limite do container.
 
