@@ -170,16 +170,17 @@ function quadro(t) {
 
   // Componentes.
   s += cartao(60, 124, 220, 92, { titulo: 'Runner', sub: 'orquestra cada rodada', etiqueta: 'Python', ativo: atual === 0 || atual === 1 || atual === 4 ? 1 : 0, cor: COR.roxo });
-  s += cartao(60, 262, 220, 132, { titulo: 'k6', sub: 'gerador de carga', etiqueta: '6 núcleos P', ativo: naFase(2), cor: COR.azul });
+  s += cartao(60, 262, 220, 132, { titulo: 'k6', sub: 'gerador de carga', etiqueta: '3 núcleos P · 6 threads', ativo: naFase(2), cor: COR.azul });
   s += texto(78, 336, 'taxa constante', { tam: 12.5, cor: COR.fraco });
-  s += cartao(930, 124, 210, 112, { titulo: 'PostgreSQL', sub: 'mesmos dados iniciais', etiqueta: '4 núcleos P', ativo: atual === 0 ? 1 : 0 });
+  s += cartao(930, 124, 210, 112, { titulo: 'PostgreSQL', sub: 'mesmos dados iniciais', etiqueta: '2 núcleos P · 4 threads', ativo: atual === 0 ? 1 : 0 });
   s += cartao(930, 284, 210, 112, { titulo: 'LLM falso', sub: '20 tokens em 1 s', etiqueta: '8 núcleos E', ativo: atual === 2 ? fase(t, 6.5, 7) : 0 });
 
   // Banco restaurado.
   if (atual === 0) {
     const f = fase(t, 1.2, 1.8);
-    s += `<g opacity="${f}"><rect x="1042" y="206" width="90" height="20" rx="10" fill="#1B2B12"/>`;
-    s += texto(1087, 220, '✓ restaurado', { tam: 12, cor: COR.destaque, ancora: 'middle', peso: 600 }) + '</g>';
+    // O subtítulo dá lugar à confirmação.
+    s += `<rect x="944" y="162" width="190" height="20" fill="${COR.cartaoAtivo}" opacity="${f}"/>`;
+    s += texto(948, 176, '✓ restaurado', { tam: 13, cor: COR.destaque, peso: 600, opac: f });
     s += fluxo(t, 0.2, 1.1, pRunnerBanco, { intervalo: 0.3, viagem: 0.7, cor: COR.roxo });
   }
 
