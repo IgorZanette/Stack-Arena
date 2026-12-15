@@ -192,6 +192,27 @@ O endpoint também foi feito na Zig. O k6 não precisou de extensão para SSE: e
 
 O pg.zig funcionou: o Zig passa nos mesmos testes de contrato e participa de todos os cenários.
 
+## Roteiro no Linux
+
+Tudo o que dava para fazer no Windows está pronto: as sete stacks, as duas variações do Node, todos os cenários, o site e os testes rápidos. Falta o que só o Linux nativo responde. A ordem importa: cada passo pode mudar a configuração dos seguintes.
+
+1. **Máquina:** instalar Docker, `make`, Python 3 e Git; conferir com `lscpu --extended` se o mapa de [infra/nucleos.env](infra/nucleos.env) bate (CPUs 0 a 15 são os núcleos P em pares de irmãos; 16 a 27, os E). Itens 1.1 e 1.4.
+2. **Ambiente:** `sudo cpupower frequency-set -g performance`, processos do sistema fora dos núcleos da API e `make verificar` (spec, runner e contrato das stacks).
+3. **Gerador:** `make llm-calibrar` e a conferência do limite de 60% do k6 com um segundo k6 em paralelo (1.4). O p99 do LLM direto deve ficar perto de 1 s.
+4. **Teto do k6:** `make ensaio STACKS="go rust" CENARIOS=S2` e uma busca curta do S2 com Rust e Go. Se o k6 chegar ao limite antes delas, a ordem entre as mais rápidas sai indefinida ("≥ valor"). Nesse caso, decidir antes da medição: mais núcleos para o k6 ou aceitar e explicar.
+5. **Validação com o Go** (1.4): buscas e rodadas próximas entre si e a fila do S2 com CPU sobrando, que apareceu no Windows.
+6. **Ensaio completo:** `make ensaio`, com as sete stacks e o experimento (cerca de 20 min).
+7. **Congelar o código**, commitar e rodar `make medir` (cerca de 18h30, pode ser em várias noites com a mesma `PASTA=`).
+
+**O que vigiar nos resultados** (da revisão de justiça dos testes, em 15/12/2026):
+
+- **k6 no teto:** é o risco mais provável. O S2 e o S5 das stacks mais rápidas podem sair marcados como limite do gerador.
+- **Postgres com 2 núcleos:** no S3 e no S5, ele pode limitar antes das stacks rápidas. O runner marca, e a regra é dar mais CPU e medir todas de novo.
+- **Mesma máquina:** o cpuset separa os núcleos, mas API, k6 e Postgres dividem cache L3 e memória. Vale citar no relatório.
+- **S6:** no Windows, o Go a 5 mil conversas ficou com p99 de 1230 ms, acima do SLO de 1,1 s, e o Rust com 1051 ms. Só o Linux diz se isso se repete.
+- **Experimento de frameworks:** o Fastify valida e gera o JSON pelos esquemas; Express e Hono, não. O post precisa dizer que compara cada framework do jeito que ele vem.
+- **3 repetições:** só diferenças maiores que a faixa entre elas contam.
+
 ## Medição única
 
 O código das stacks fica congelado durante a medição. Ela roda uma vez, no Linux nativo, quando todos os cenários estiverem prontos. Mede as sete stacks em todos os cenários e, no fim, o experimento de frameworks do Node. Todas as entregas publicam a partir dela. A estimativa é de 18h30: 16 h das sete stacks e 2h30 do experimento, que podem ser divididas em várias noites.
@@ -208,3 +229,5 @@ O código das stacks fica congelado durante a medição. Ela roda uma vez, no Li
 ## Ideias para depois
 
 Variação do pool de conexões, .NET, Node × Bun × Deno com o mesmo app, Java nativo com GraalVM, ORM × SQL puro, Python sem GIL e custo do gateway.
+
+**Latência de rede até o banco.** Aqui o Postgres está na mesma máquina, sem rede no caminho. Em produção, cada consulta leva de 0,5 a 1 ms de rede, e aí o pool de 20 conexões e o modelo de concorrência de cada stack pesam muito mais. Um experimento com `tc netem` acrescentando latência entre a API e o Postgres deixaria o resultado mais perto da produção. É a lacuna de relevância mais importante que a revisão de 15/12/2026 encontrou.
