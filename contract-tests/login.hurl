@@ -29,6 +29,17 @@ header "Content-Type" contains "application/json"
 jsonpath "$.*" == "credenciais_invalidas"
 jsonpath "$.erro" == "credenciais_invalidas"
 
+# 72 caracteres com 144 bytes: dentro do limite, que conta caracteres. O bcrypt
+# usa só os primeiros 72 bytes, e a resposta continua sendo senha errada.
+POST {{api}}/auth/login
+Content-Type: application/json
+{"email": "conta7@stackarena.test", "senha": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"}
+HTTP 401
+[Asserts]
+header "Content-Type" contains "application/json"
+jsonpath "$.*" == "credenciais_invalidas"
+jsonpath "$.erro" == "credenciais_invalidas"
+
 # Corpos fora do contrato
 POST {{api}}/auth/login
 Content-Type: application/json

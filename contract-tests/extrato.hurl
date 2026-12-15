@@ -112,6 +112,13 @@ header "Content-Type" contains "application/json"
 jsonpath "$.*" == "requisicao_invalida"
 jsonpath "$.erro" == "requisicao_invalida"
 
+GET {{api}}/contas/+5/extrato
+HTTP 400
+[Asserts]
+header "Content-Type" contains "application/json"
+jsonpath "$.*" == "requisicao_invalida"
+jsonpath "$.erro" == "requisicao_invalida"
+
 GET {{api}}/contas/2147483648/extrato
 HTTP 400
 [Asserts]

@@ -81,7 +81,12 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func lerContaID(r *http.Request) (int32, bool) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 32)
+	texto := r.PathValue("id")
+	// O ParseInt aceitaria um sinal na frente, como em "+5".
+	if texto == "" || texto[0] < '0' || texto[0] > '9' {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(texto, 10, 32)
 	return int32(id), err == nil && id >= 1
 }
 

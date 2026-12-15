@@ -25,7 +25,7 @@ O projeto é feito em dupla, no tempo livre: sem prazos, sem horas e sem reuniõ
 4. **Revisão não trava.** O código pode entrar antes de o outro revisar. Só precisa estar revisado antes das rodadas finais.
 5. **Uma entrega por vez.** Ideia nova vai para a lista no fim do documento.
 6. **Todo comando fica no `Makefile`.** Quem cria um script já inclui o alvo, e o CI usa os mesmos comandos.
-7. **Ordem sugerida para o Marco:** revisar o Rust, gráficos e site, Python e Java, e por último o Zig. A revisão, os gráficos e o site fecham a Entrega 1; as APIs novas são das próximas.
+7. **Ordem sugerida para o Marco:** gráficos e site, que fecham a Entrega 1. As revisões das sete APIs já foram feitas; o que sobra da Entrega 1 depende do Linux nativo.
 8. **Post só do que está pronto.** Nada de anunciar o que ainda vai ser feito.
 
 ---
@@ -77,12 +77,13 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 - [x] Go: base do projeto, `/health` e extrato
 - [x] Rust, com Axum e SQLx
 - [x] Revisar Node e Bun
+- [x] Revisar Rust
+- [x] Comparar as sete stacks em casos de borda fora dos testes. O id com sinal (`+5`) e a senha com mais de 72 bytes viraram testes de contrato; o resto ficou registrado como fora do contrato na spec
 
 **Marco**
 - [x] Go: transações e login
 - [x] Node, com Fastify e `pg`
 - [x] Bun, com Hono e `Bun.sql`
-- [ ] Revisar Rust
 
 **Pronto quando:** as quatro stacks passarem no contrato, na consistência e na revisão.
 
@@ -140,15 +141,15 @@ Em toda entrega, as stacks que aparecem no mesmo gráfico são medidas de novo j
 Python e Java nos mesmos cenários S1, S2 e S5.
 
 **Igor**
-- [ ] Revisar Python e Java
+- [x] Python, com FastAPI e asyncpg
+- [x] Java, com Spring Boot, virtual threads e HikariCP
 - [ ] Responder comentários e PRs da Entrega 1
 - [ ] Executar as rodadas com as seis stacks
 - [ ] Atualizar o relatório
 - [ ] Post: vale trocar Python ou Java por Go?
 
 **Marco**
-- [ ] Python, com FastAPI e asyncpg
-- [ ] Java, com Spring Boot, virtual threads e HikariCP
+- [x] Revisar Python e Java, pela comparação com as outras stacks. Uma segunda leitura do Marco ainda é bem-vinda
 - [ ] Validar as rodadas
 - [ ] Atualizar gráficos e site
 
@@ -193,17 +194,17 @@ S6: quantas conversas simultâneas cada stack segura com 1 GB. O **LLM falso** �
 ## Entrega 5: Zig e experimentos
 
 **Igor**
-- [ ] Revisar Zig
+- [x] Zig, com http.zig e pg.zig
 - [ ] Executar as rodadas
 - [ ] Post: Zig, onde dói
 
 **Marco**
-- [ ] Zig, com http.zig e pg.zig
+- [x] Revisar Zig, pela comparação com as outras stacks
 - [ ] Experimento Express × Fastify × Hono no Node
 - [ ] Atualizar gráficos e site
 - [ ] Artigo em inglês para o dev.to ou o Medium
 
-**Ponto de corte:** se o driver do Postgres no Zig não funcionar sem muito esforço, o Zig participa só de S1, S6 e S7.
+O pg.zig funcionou: o Zig passa nos mesmos testes de contrato e participa de todos os cenários.
 
 ## Ideias para depois
 

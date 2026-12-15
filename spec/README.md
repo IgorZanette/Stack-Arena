@@ -84,3 +84,16 @@ O corpo é sempre `{"erro": "<código>"}`.
 | 500 | `erro_interno` | Falha inesperada. Conta como erro na medição |
 
 A validação vem antes do banco: uma requisição inválida para uma conta inexistente recebe 400. Campos desconhecidos no corpo são ignorados. O tamanho de `descricao` é contado em caracteres Unicode, não em bytes. Textos com o caractere nulo (`\u0000`) recebem 400, porque o Postgres não os armazena.
+
+### Fora do contrato
+
+Nestes casos as stacks respondem de formas diferentes, e qualquer resposta é aceita. Nem os testes nem a carga os enviam.
+
+| Entrada | Por que fica de fora |
+|---|---|
+| Número inteiro escrito com fração ou expoente, como `1.0` ou `1e2` | Pelo JSON Schema, é um inteiro; em JavaScript, depois de lido, não dá para distinguir de `1` |
+| Campo repetido no mesmo objeto | O padrão do JSON não define qual vale |
+| Bytes que não são UTF-8, ou `\ud800` sem o par | Algumas bibliotecas recusam, outras trocam pelo caractere de substituição |
+| Corpo sem `Content-Type: application/json` | Alguns frameworks exigem o cabeçalho, outros leem o corpo assim mesmo |
+| Rota inexistente ou método errado | O status, 404 ou 405, e o corpo são os do framework |
+| Corpo acima de 1 MB no Zig | O http.zig responde 413 antes da API; entre 64 KB e 1 MB, vale o 400 do contrato |

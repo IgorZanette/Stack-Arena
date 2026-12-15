@@ -86,6 +86,10 @@ async fn login(
 }
 
 fn ler_conta_id(texto: &str) -> Result<i32, Erro> {
+    // O parse aceitaria um sinal na frente, como em "+5".
+    if !texto.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Erro::RequisicaoInvalida);
+    }
     texto
         .parse()
         .ok()
