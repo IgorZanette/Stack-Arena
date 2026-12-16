@@ -25,7 +25,7 @@ Com dados simulados, o site avisa no topo e em cada gráfico. `report/site/` e `
 
 ## A página
 
-Segue a ordem das dúvidas de quem chega: a pergunta no topo, com a data e a ficha da medição ao lado; quatro destaques calculados dos dados; um cartão por stack (versão, bibliotecas, modelo de execução); o placar geral; a animação; e as seções 01 Capacidade, 02 Mesma carga, 03 Sobrecarga, 04 Partida, 05 Código e 06 Experimentos. Os textos dos destaques ("5,7× a capacidade de Python") saem dos dados, sem nada escrito à mão.
+Segue a ordem das dúvidas de quem chega: a pergunta no topo, com a data e as sete stacks em órbita da marca; logo abaixo, a ficha da medição; quatro destaques calculados dos dados; um cartão por stack (versão, bibliotecas, modelo de execução); o placar geral; a animação; e as seções 01 Capacidade, 02 Mesma carga, 03 Sobrecarga, 04 Partida, 05 Código e 06 Experimentos. Os textos dos destaques ("5,7× a capacidade de Python") saem dos dados, sem nada escrito à mão.
 
 O tema escuro é o padrão; o claro fica no botão e é lembrado no navegador. As superfícies são neutras: o roxo da marca fica no que é interativo ou selecionado, e as cores das linguagens, nos dados. Texto e títulos em IBM Plex Sans; números e rótulos em IBM Plex Mono. Só a palavra STACK ARENA usa a Unbounded, com degradê no ARENA.
 
@@ -34,7 +34,7 @@ O tema escuro é o padrão; o claro fica no botão e é lembrado no navegador. A
 Um benchmark envelhece: daqui a um ou dois anos, os runtimes e as bibliotecas terão versões novas. Por isso a data aparece em quatro lugares, todos lidos do `metadata.json` (`inicio` e `fim`, gravados pelo runner):
 
 - **No topo**, ao lado do título: "Medição de janeiro de 2027".
-- **Na ficha**, ao lado da abertura: o período ("8 a 11 de janeiro de 2027"), a idade, a máquina, o sistema, os limites de cada API, a carga, o critério, as repetições e o commit.
+- **Na ficha**, logo abaixo da abertura: o período ("8 a 11 de janeiro de 2027"), a idade, a máquina, o sistema, os limites de cada API, a carga, o critério, as repetições e o commit.
 - **Em cada gráfico**, no canto de baixo: "Stack Arena · medição de jan. de 2027", para um print não circular sem data.
 - **No rodapé**, com o commit e a CPU.
 
