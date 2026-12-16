@@ -60,6 +60,11 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!-- Só age com -Pnative, no build de impls/java-nativo. A versão vem do Spring Boot. -->
+      <plugin>
+        <groupId>org.graalvm.buildtools</groupId>
+        <artifactId>native-maven-plugin</artifactId>
+      </plugin>
     </plugins>
   </build>
 </project>

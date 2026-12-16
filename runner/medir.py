@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from statistics import median
 
 import ambiente
+import codigo
 from ambiente import RAIZ, Falha
 from regras import (
     LONGE,
@@ -34,6 +35,7 @@ from regras import (
     estatisticas,
     extrair,
     gerador_saturado,
+    linha_do_tempo,
     longe_do_slo,
     problemas_da_rodada,
     resumir,
@@ -68,15 +70,24 @@ CENARIOS = {
 # todas juntas, a taxa sai da mais lenta e deixa as rápidas quase ociosas. Um grupo
 # só vale se todas as stacks dele estiverem na medição.
 GRUPOS = {"entrega-1": ["go", "rust", "node", "bun"]}
-# Experimentos: a stack de base e variações dela, medidas depois de tudo, lado a
-# lado, nos cenários dados. A base é medida de novo junto com as variações, que
-# ficam fora da comparação principal. Resultados em results/<pasta>/experimentos/.
+# Experimentos, medidos depois de tudo, nos cenários dados, com a taxa comum só das
+# stacks de cada um. Resultados em results/<pasta>/experimentos/. Há dois tipos:
+#   base e variacoes  a stack e versões dela em que só uma peça muda. A base é medida
+#                     de novo ao lado delas; as variações ficam fora da comparação principal
+#   atraso_do_banco_ms  as stacks da medição de novo, com esse atraso a mais em cada ida
+#                     e volta até o banco, comparadas com o próprio resultado sem ele
 EXPERIMENTOS = {
     # Isola o framework: o mesmo Node, o mesmo pg e o mesmo código fora das rotas.
     # S1 mede o custo do framework sem banco; S2 e S5, o peso dele numa API real.
     "frameworks-node": {"base": "node", "variacoes": ["node-express", "node-hono"], "cenarios": ["S1", "S2", "S5"]},
+    # O mesmo código da Java, compilado para um binário nativo com o GraalVM: sem JVM e
+    # sem JIT. O S7 mostra o ganho na partida e na memória; S1 e S5, o custo em CPU.
+    "java-nativo": {"base": "java", "variacoes": ["java-nativo"], "cenarios": ["S1", "S5", "S7"]},
+    # Em produção, o banco fica em outra máquina, a uma rede de distância. Com 1 ms a
+    # mais em cada consulta, uma transação prende a conexão do pool por mais tempo.
+    "banco-remoto": {"atraso_do_banco_ms": 1, "cenarios": ["S5"]},
 }
-VARIACOES = {v for e in EXPERIMENTOS.values() for v in e["variacoes"]}
+VARIACOES = {v for e in EXPERIMENTOS.values() for v in e.get("variacoes", [])}
 TENTATIVAS_POR_RODADA = 3
 
 CONFIG = {
@@ -91,6 +102,8 @@ CONFIG = {
     "rodadas": 3,
     "aquecimento": 60,
     "duracao": 60,
+    # Nas rodadas, a linha do tempo desde a partida da API, em janelas deste tamanho.
+    "linha_do_tempo_janela": 5,
     # S8: a sobrecarga, em múltiplos da capacidade, e a volta a uma carga folgada.
     "sobrecarga": 1.5,
     "recuperacao_fracao": 0.5,
@@ -123,10 +136,13 @@ def carregar(caminho):
 
 
 class Medicao:
-    def __init__(self, stack, cenario, pasta=None):
+    def __init__(self, stack, cenario, pasta=None, atraso_do_banco_ms=None):
         self.stack = stack
         self.cenario = cenario
         self.pasta = pasta and pasta / stack / cenario
+        self.atraso_do_banco_ms = atraso_do_banco_ms
+        # O RTT até o banco medido com o atraso, a cada API nova.
+        self.rede = None
         self.definicao = CENARIOS[cenario]
         self.p99_maximo = self.definicao.get("p99_ms", SLO_P99_MS)
         mapa = ambiente.mapa_de_nucleos()
@@ -151,6 +167,10 @@ class Medicao:
                 grupo: {"taxa": taxa, **resumir(rodadas)} for grupo, (taxa, rodadas) in por_grupo.items() if rodadas
             },
         }
+        # No experimento do banco remoto, o RTT medido confirma o atraso de cada rodada.
+        rtts = [r["rede"]["rtt_ms"] for _, rodadas in por_grupo.values() for r in rodadas if r.get("rede")]
+        if rtts:
+            resumo["rede"] = {"atraso_ms": self.atraso_do_banco_ms, "rtt_ms": estatisticas(rtts)}
         gravar(self.pasta / "resumo.json", resumo)
         return resumo
 
@@ -185,10 +205,15 @@ class Medicao:
             problemas += medida["problemas"]
         else:
             self.preparar()
-            medida = self.medir(**{**ENSAIO, "taxa": ENSAIO_TAXA.get(self.cenario, ENSAIO["taxa"])})
+            medida = self.medir(
+                **{**ENSAIO, "taxa": ENSAIO_TAXA.get(self.cenario, ENSAIO["taxa"])}, com_linha_do_tempo=True
+            )
             recursos = medida["recursos"]
             if not medida["dentro_do_slo"]:
                 problemas.append("fora do SLO com carga baixa")
+            janelas = (ENSAIO["aquecimento"] + 1 + ENSAIO["duracao"]) // CONFIG["linha_do_tempo_janela"]
+            if len(medida["linha_do_tempo"]) != janelas or not all(p["vazao"] for p in medida["linha_do_tempo"]):
+                problemas.append("linha do tempo incompleta")
             if self.consistencia() is False:
                 problemas.append("dados inconsistentes")
             # A CPU do LLM falso só conta no S6; parado, ele pode nem aparecer no cAdvisor.
@@ -199,7 +224,8 @@ class Medicao:
                 problemas.append(f"métricas incompletas: {', '.join(sorted(faltam))}")
         if problemas:
             raise Falha("; ".join(problemas))
-        informar(f"{self.stack} {self.cenario}: ok")
+        rede = f", RTT até o banco {self.rede['rtt_ms']:.2f} ms" if self.rede else ""
+        informar(f"{self.stack} {self.cenario}: ok{rede}")
 
     def consistencia(self):
         """None quando o cenário não escreve no banco."""
@@ -209,13 +235,23 @@ class Medicao:
         # Restaurar derruba as conexões, então a API sobe depois.
         ambiente.derrubar_api(self.stack)
         ambiente.banco("restaurar")
-        ambiente.subir_api(self.stack)
+        self.subir_api()
 
-    def medir(self, taxa, aquecimento, duracao):
-        metricas, fim = ambiente.gerar_carga(self.cenario, taxa, aquecimento, duracao)
+    def subir_api(self):
+        ambiente.subir_api(self.stack)
+        if self.atraso_do_banco_ms:
+            self.rede = ambiente.atrasar_banco(self.stack, self.atraso_do_banco_ms)
+
+    def medir(self, taxa, aquecimento, duracao, com_linha_do_tempo=False):
+        extras = {"linha_do_tempo": CONFIG["linha_do_tempo_janela"]} if com_linha_do_tempo else {}
+        metricas, fim = ambiente.gerar_carga(self.cenario, taxa, aquecimento, duracao, **extras)
         medida = {"taxa": taxa, **extrair(metricas, duracao)}
+        if com_linha_do_tempo:
+            medida["linha_do_tempo"] = linha_do_tempo(metricas, CONFIG["linha_do_tempo_janela"])
         medida["recursos"] = ambiente.recursos(self.stack, fim, duracao)
         medida["dentro_do_slo"] = dentro_do_slo(medida, self.p99_maximo)
+        if self.rede:
+            medida["rede"] = self.rede
         return medida
 
     def medir_saturacao(self, capacidade, aquecimento, duracao, recuperacao):
@@ -330,7 +366,7 @@ class Medicao:
                 f"{'ok' if passou else 'k6 saturado' if medida['gerador_saturado'] else 'reprovada'}"
             )
             if not medida["dentro_do_slo"] and not ambiente.api_responde():
-                ambiente.subir_api(self.stack)
+                self.subir_api()
             if passou:
                 return True
             # Repetir só vale perto do limite: com o k6 saturado ou a API muito
@@ -360,7 +396,7 @@ class Medicao:
 
         for tentativa in range(1, TENTATIVAS_POR_RODADA + 1):
             self.preparar()
-            medida = self.medir(taxa, CONFIG["aquecimento"], CONFIG["duracao"])
+            medida = self.medir(taxa, CONFIG["aquecimento"], CONFIG["duracao"], com_linha_do_tempo=True)
             medida["consistente"] = self.consistencia()
             medida["problemas"] = problemas_da_rodada(medida, self.cpus_do_gerador)
             if not medida["problemas"]:
@@ -383,10 +419,11 @@ def avisos(dados):
     return texto + (" (limite do banco)" if dados["limitada_pelo_banco"] else "")
 
 
-def definir_taxas(pasta, cenario, stacks, capacidades):
+def definir_taxas(pasta, cenario, stacks, capacidades, com_grupos=True):
     """Grupo -> (taxa comum, stacks), gravado para valer também ao retomar a medição.
 
-    Só entram as stacks que couberam no SLO em alguma taxa.
+    Só entram as stacks que couberam no SLO em alguma taxa. Sem `com_grupos`, só
+    "todas": os experimentos não repetem as rodadas dos grupos.
     """
     if CENARIOS[cenario]["tipo"] == "taxa_fixa":
         return {"todas": (CENARIOS[cenario]["taxa"], stacks)}
@@ -402,7 +439,8 @@ def definir_taxas(pasta, cenario, stacks, capacidades):
         return {grupo: (g["taxa"], g["stacks"]) for grupo, g in salva["grupos"].items()}
 
     aptas = [s for s in stacks if capacidades.get(s)]
-    candidatos = {"todas": aptas, **{g: m for g, m in GRUPOS.items() if set(m) <= set(stacks)}}
+    extras = GRUPOS if com_grupos else {}
+    candidatos = {"todas": aptas, **{g: m for g, m in extras.items() if set(m) <= set(stacks)}}
     grupos = {}
     for grupo, membros in candidatos.items():
         membros = [s for s in stacks if s in membros and s in aptas]
@@ -434,10 +472,10 @@ def capacidades_da_base(pasta, cenario, stacks):
     return capacidades, motivos
 
 
-def medir_cenario(pasta, cenario, stacks):
+def medir_cenario(pasta, cenario, stacks, atraso_do_banco_ms=None, com_grupos=True):
     """Devolve os resumos e as falhas. Uma falha não interrompe as outras stacks."""
     tipo = CENARIOS[cenario]["tipo"]
-    medicoes = {s: Medicao(s, cenario, pasta) for s in stacks}
+    medicoes = {s: Medicao(s, cenario, pasta, atraso_do_banco_ms) for s in stacks}
     buscas = {s: [] for s in stacks}
     rodadas = {s: [] for s in stacks}
     falhas = {}
@@ -475,7 +513,7 @@ def medir_cenario(pasta, cenario, stacks):
             return [], [f"{s} {cenario}" for s in falhas]
 
     capacidades = {s: median(b["capacidade"] or 0 for b in buscas[s]) for s in stacks if buscas[s]}
-    grupos = definir_taxas(pasta, cenario, stacks, capacidades)
+    grupos = definir_taxas(pasta, cenario, stacks, capacidades, com_grupos)
     # Grupos com a mesma taxa compartilham as rodadas: cada stack mede cada taxa uma vez.
     for taxa in sorted({t for t, _ in grupos.values()}, reverse=True):
         participantes = [s for s in stacks if any(t == taxa and s in m for t, m in grupos.values())]
@@ -497,8 +535,11 @@ def medir_cenario(pasta, cenario, stacks):
     return resumos, [f"{s} {cenario}" for s in falhas]
 
 
-def stacks_do_experimento(nome):
+def stacks_do_experimento(nome, stacks):
+    """As da medição, quando o experimento muda o ambiente; senão, a base e as variações."""
     experimento = EXPERIMENTOS[nome]
+    if "base" not in experimento:
+        return list(stacks)
     return [experimento["base"], *experimento["variacoes"]]
 
 
@@ -507,15 +548,18 @@ def cenarios_do_experimento(nome, cenarios):
     return [c for c in cenarios if c in EXPERIMENTOS[nome]["cenarios"]]
 
 
-def medir_experimentos(pasta, nomes, cenarios):
+def medir_experimentos(pasta, nomes, cenarios, stacks):
     """Cada experimento numa pasta própria, com a taxa comum só das stacks dele."""
     resumos, falhas = [], []
     for nome in nomes:
         destino = pasta / "experimentos" / nome
+        atraso = EXPERIMENTOS[nome].get("atraso_do_banco_ms")
         for cenario in cenarios_do_experimento(nome, cenarios):
             informar(f"experimento {nome}: {cenario}")
             try:
-                novos, novas_falhas = medir_cenario(destino, cenario, stacks_do_experimento(nome))
+                novos, novas_falhas = medir_cenario(
+                    destino, cenario, stacks_do_experimento(nome, stacks), atraso, com_grupos=False
+                )
             except Falha as falha:
                 novos, novas_falhas = [], [f"{nome} {cenario}"]
                 informar(f"FALHOU experimento {nome} {cenario}: {falha}")
@@ -545,7 +589,15 @@ def abrir_pasta(pasta):
         if mudou:
             raise Falha(f"results/{pasta.name} foi medida com outra versão de: {', '.join(mudou)}. Use PASTA=")
         return
-    gravar(arquivo, {"inicio": datetime.now(timezone.utc).isoformat(timespec="seconds"), **atual})
+    # O tamanho do código sai do commit, já conferido acima; vai para o site.
+    inicio = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    gravar(arquivo, {"inicio": inicio, **atual, "tamanho_do_codigo": codigo.medir_todas()})
+
+
+def marcar_fim(pasta):
+    """Quando a medição parou pela última vez. Com várias noites, o site mostra o período."""
+    arquivo = pasta / "metadata.json"
+    gravar(arquivo, {**carregar(arquivo), "fim": datetime.now(timezone.utc).isoformat(timespec="seconds")})
 
 
 def mostrar(resumos):
@@ -636,23 +688,30 @@ def main():
         abrir_pasta(pasta)
         informar(f"resultados em results/{pasta.name}")
 
-    variacoes = [v for e in args.experimentos for v in EXPERIMENTOS[e]["variacoes"]]
+    variacoes = [v for e in args.experimentos for v in EXPERIMENTOS[e].get("variacoes", [])]
     for stack in [*args.stacks, *variacoes]:
         ambiente.conferir_isolamento(stack)
         ambiente.compose("build", f"api-{stack}", stack=stack)
+    if any("atraso_do_banco_ms" in EXPERIMENTOS[e] for e in args.experimentos):
+        ambiente.compose("build", "rede", stack="rede")
     ambiente.compose("up", "-d", "--build", "--wait", "postgres", "llm", *ambiente.OBSERVABILIDADE)
 
     inicio = time.monotonic()
     resumos, falhas = [], []
     if args.ensaio:
         # A base dos experimentos já passa pelo ensaio principal; as variações, só
-        # pelos cenários do experimento.
-        ensaios = [(s, args.cenarios) for s in args.stacks]
-        ensaios += [(v, cenarios_do_experimento(e, args.cenarios)) for e in args.experimentos for v in EXPERIMENTOS[e]["variacoes"]]
-        for stack, cenarios in ensaios:
+        # pelos cenários do experimento. O atraso até o banco não depende da stack:
+        # basta conferi-lo com a primeira.
+        ensaios = [(s, args.cenarios, None) for s in args.stacks]
+        for e in args.experimentos:
+            cenarios = cenarios_do_experimento(e, args.cenarios)
+            ensaios += [(v, cenarios, None) for v in EXPERIMENTOS[e].get("variacoes", [])]
+            if "atraso_do_banco_ms" in EXPERIMENTOS[e]:
+                ensaios.append((args.stacks[0], cenarios, EXPERIMENTOS[e]["atraso_do_banco_ms"]))
+        for stack, cenarios, atraso in ensaios:
             for cenario in cenarios:
                 try:
-                    Medicao(stack, cenario).ensaiar()
+                    Medicao(stack, cenario, atraso_do_banco_ms=atraso).ensaiar()
                 except (Falha, OSError) as falha:
                     falhas.append(f"{stack} {cenario}")
                     informar(f"FALHOU {stack} {cenario}: {falha}")
@@ -666,9 +725,10 @@ def main():
                 informar(f"FALHOU {cenario}: {falha}")
             resumos += novos
             falhas += novas_falhas
-        novos, novas_falhas = medir_experimentos(pasta, args.experimentos, args.cenarios)
+        novos, novas_falhas = medir_experimentos(pasta, args.experimentos, args.cenarios, args.stacks)
         resumos += novos
         falhas += novas_falhas
+        marcar_fim(pasta)
 
     if resumos:
         mostrar(resumos)

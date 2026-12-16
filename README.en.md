@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/banner-en.png" alt="Stack Arena: seven languages, one banking API. Who holds up best?"></p>
+
 # Stack-Arena
 
 [Português](README.md) | **English**
@@ -95,10 +97,10 @@ All documents are in Portuguese.
 ```
 stack-arena/
 ├─ spec/            # OpenAPI, rules and database seed
-├─ impls/           # one folder per stack, plus the Node variants for the experiment
+├─ impls/           # one folder per stack, plus the experiment variants
 ├─ contract-tests/  # tests every implementation must pass
 ├─ load/            # k6 load scripts
-├─ infra/           # compose, fake LLM, Postgres, Prometheus and Grafana
+├─ infra/           # compose, fake LLM, Postgres, network delay, Prometheus and Grafana
 ├─ runner/          # orchestrates the measurement and collects results
 ├─ report/          # builds the site with the charts
 └─ docs/            # methodology, decisions and fairness rules
@@ -114,7 +116,7 @@ There is a single measurement, run once every scenario is ready. Each delivery p
 - [ ] **Delivery 2, mainstream stacks:** Python and Java
 - [ ] **Delivery 3, limits:** concurrent writes, CPU, startup and saturation
 - [ ] **Delivery 4, AI streaming:** long-lived connections
-- [ ] **Delivery 5, Zig and experiments:** Zig, and Express × Fastify × Hono on the same Node.js, measured at the end of the same run
+- [ ] **Delivery 5, Zig and experiments:** Zig; Express × Fastify × Hono on the same Node.js; Java on the JVM × native Java; and all seven stacks with the database 1 ms away over the network. The experiments are measured at the end of the same run
 
 The tasks are in the [action plan](PLANO-DE-ACAO.md) (in Portuguese).
 

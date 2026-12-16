@@ -7,10 +7,12 @@ from regras import (
     buscar_capacidade,
     dentro_do_slo,
     extrair,
+    linha_do_tempo,
     lista_de_cpus,
     problemas_da_rodada,
     problemas_dos_nucleos,
     resumir,
+    resumir_linha_do_tempo,
     taxa_comum,
 )
 
@@ -182,6 +184,38 @@ class Nucleos(unittest.TestCase):
         for caso, mudanca in errados.items():
             with self.subTest(caso):
                 self.assertTrue(self.problemas(**mudanca))
+
+
+class LinhaDoTempo(unittest.TestCase):
+    def metricas(self, janelas):
+        saida = {}
+        for i, (requisicoes, p99) in enumerate(janelas):
+            saida[f"http_reqs{{janela:{i}}}"] = {"values": {"count": requisicoes}}
+            saida[f"http_req_failed{{janela:{i}}}"] = {"values": {"rate": 0}}
+            saida[f"http_req_duration{{janela:{i}}}"] = {"values": {"med": p99 / 4, "p(99)": p99}}
+        return saida
+
+    def test_le_as_janelas_em_ordem_e_ignora_o_fim(self):
+        metricas = self.metricas([(50, 40), (500, 3), (500, 2)])
+        metricas["http_reqs{janela:fim}"] = {"values": {"count": 7}}
+        pontos = linha_do_tempo(metricas, 5)
+        self.assertEqual([p["inicio_s"] for p in pontos], [0, 5, 10])
+        self.assertEqual([p["vazao"] for p in pontos], [10, 100, 100])
+        self.assertEqual(pontos[0]["p99_ms"], 40)
+
+    def test_resume_pela_mediana_de_cada_janela(self):
+        rodadas = [
+            {"linha_do_tempo": linha_do_tempo(self.metricas([(50, p), (500, 2)]), 5)}
+            for p in (30, 40, 90)
+        ]
+        pontos = resumir_linha_do_tempo(rodadas)
+        self.assertEqual(len(pontos), 2)
+        self.assertEqual(pontos[0]["p99_ms"], 40)
+
+    def test_sem_linha_em_alguma_rodada_nao_resume(self):
+        rodadas = [{"linha_do_tempo": linha_do_tempo(self.metricas([(50, 3)]), 5)}, {}]
+        self.assertEqual(resumir_linha_do_tempo(rodadas), [])
+        self.assertEqual(resumir([medida(), medida()])["linha_do_tempo"], [])
 
 
 if __name__ == "__main__":

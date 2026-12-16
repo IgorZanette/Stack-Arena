@@ -1,206 +1,742 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stack-Arena: resultados</title>
+<title>Stack Arena: sete linguagens, uma API de banco, quem aguenta mais?</title>
+<meta name="description" content="A mesma API de um banco digital em Go, Rust, Zig, Java, Node.js, Bun e Python, medida na mesma máquina com 2 vCPUs e 1 GB. Capacidade, latência, CPU, memória, partida e código, com os dados brutos abertos.">
+<meta name="theme-color" content="#0c0b12">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Stack Arena: sete linguagens, uma API de banco, quem aguenta mais?">
+<meta property="og:description" content="Go, Rust, Zig, Java, Node.js, Bun e Python com a mesma API, as mesmas regras e os mesmos recursos. Benchmark aberto e reproduzível.">
+<meta property="og:image" content="https://raw.githubusercontent.com/IgorZanette/Stack-Arena/main/docs/img/capa.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%23140c36' stroke='%23b58cff' stroke-width='4'/%3E%3Cpath d='M32 36 45 42.5 32 49 19 42.5Z' fill='%238b5cf6'/%3E%3Cpath d='M32 27 45 33.5 32 40 19 33.5Z' fill='%23b58cff'/%3E%3Cpath d='M32 18 45 24.5 32 31 19 24.5Z' fill='%233ee6f0'/%3E%3C/svg%3E">
 <style>
-.viz-root {
-  color-scheme: light;
-  --page: #f9f9f9;
-  --surface-1: #ffffff;
-  --text-primary: #191919;
-  --text-secondary: #666666;
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --series-1: #257de0;
-  --deemph: #c2c2c2;
-  --warning: #fbb315;
-  --border: rgba(11, 11, 11, 0.10);
-}
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz-root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface-1: #191919;
-    --text-primary: #efefef;
-    --text-secondary: #9c9c9c;
-    --grid: #303030;
-    --axis: #474747;
-    --series-1: #338ced;
-    --deemph: #474747;
-    --border: rgba(255, 255, 255, 0.10);
-  }
-}
-:root[data-theme="dark"] .viz-root {
+/*FONTES*/
+
+/* --- Tema ---------------------------------------------------------------
+   Escuro por padrão; o claro é escolhido no botão. Superfícies neutras, para as
+   cores ficarem com os dados: cada stack tem a cor da linguagem, sempre com o
+   nome ao lado. O roxo da marca só marca o que é interativo ou selecionado. */
+:root {
   color-scheme: dark;
-  --page: #0b0b0b;
-  --surface-1: #191919;
-  --text-primary: #efefef;
-  --text-secondary: #9c9c9c;
-  --grid: #303030;
-  --axis: #474747;
-  --series-1: #338ced;
-  --deemph: #474747;
-  --border: rgba(255, 255, 255, 0.10);
+  --fonte: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --page: #0c0b12;
+  --surface-1: #13121b;
+  --surface-2: #1a1924;
+  --surface-3: #23212f;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #ecebf2;
+  --text-secondary: #a5a2b6;
+  --text-tertiary: #767389;
+  --grid: #201f2b;
+  --axis: #3a3848;
+  --deemph: #34323f;
+  --brand: #b58cff;
+  --brand-strong: #9a6bff;
+  --brand-ink: #14102a;
+  --accent: #b58cff;
+  --palavra-inicio: #3ee6f0;
+  --warning: #fbb315;
+  --ok: #3fbf6f;
+  --erro: #f0625a;
+  --selo-texto: #0c0b12;
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --stack-go: #12a9b9;
+  --stack-rust: #ea6a2a;
+  --stack-zig: #c99a0a;
+  --stack-java: #e5405a;
+  --stack-node: #3fa83a;
+  --stack-bun: #d95fb5;
+  --stack-python: #4f80f2;
+  --stack-node-express: #8d93a8;
+  --stack-node-hono: #f08a3c;
+  --stack-java-nativo: #7a86ff;
+  --anim-fundo: #0f0e16;
+  --anim-borda: rgba(255, 255, 255, 0.10);
+  --anim-req: #5b8cff;
+  --anim-resp: #3ee6f0;
+  --anim-token: #e879b9;
+  --anim-metrica: #fbb315;
+  --anim-controle: #b58cff;
+  --anim-ok: #3fbf6f;
+  --anim-erro: #f0625a;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f6f6f9;
+  --surface-1: #ffffff;
+  --surface-2: #f3f2f7;
+  --surface-3: #e9e8f0;
+  --border: rgba(20, 16, 40, 0.10);
+  --border-strong: rgba(20, 16, 40, 0.22);
+  --text-primary: #17151f;
+  --text-secondary: #555265;
+  --text-tertiary: #85829a;
+  --grid: #ecebf1;
+  --axis: #cdcbd8;
+  --deemph: #dddbe6;
+  --brand: #6d28d9;
+  --brand-strong: #5b21b6;
+  --brand-ink: #ffffff;
+  --accent: #6d28d9;
+  --palavra-inicio: #0891b2;
+  --warning: #c98a00;
+  --ok: #1f9d55;
+  --erro: #d6453d;
+  --selo-texto: #ffffff;
+  --sombra: 0 1px 2px rgba(20, 16, 40, 0.06);
+  --stack-go: #0091a0;
+  --stack-rust: #d4520f;
+  --stack-zig: #a07e00;
+  --stack-java: #cf2f4a;
+  --stack-node: #2b8a2a;
+  --stack-bun: #bf3f98;
+  --stack-python: #2c63d8;
+  --stack-node-express: #6b7183;
+  --stack-node-hono: #d0671d;
+  --stack-java-nativo: #4b55d6;
+  --anim-fundo: #fafafc;
+  --anim-borda: rgba(20, 16, 40, 0.12);
+  --anim-req: #2c63d8;
+  --anim-resp: #0891b2;
+  --anim-token: #c2489a;
+  --anim-metrica: #c98a00;
+  --anim-controle: #7c3aed;
+  --anim-ok: #1f9d55;
+  --anim-erro: #d6453d;
 }
 
+/* --- Base -------------------------------------------------------------- */
 * { box-sizing: border-box; }
-body { margin: 0; }
-.viz-root {
-  min-height: 100vh;
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
   background: var(--page);
   color: var(--text-primary);
-  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 15px/1.6 var(--fonte);
+  -webkit-font-smoothing: antialiased;
 }
-main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-h1 { font-size: 28px; margin: 0 0 4px; }
-h2 { font-size: 20px; margin: 48px 0 4px; }
-h3 { font-size: 15px; margin: 0; }
-p { margin: 0 0 8px; }
+.viz-root { min-height: 100vh; }
 a { color: inherit; }
+h1, h2, h3 { font-family: var(--fonte); letter-spacing: -0.01em; }
+h2 { font-size: clamp(22px, 2.6vw, 28px); line-height: 1.2; margin: 0 0 8px; font-weight: 600; letter-spacing: -0.015em; }
+h3 { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: 0; }
+p { margin: 0 0 8px; }
+.mono { font-family: var(--mono); }
 .secundario { color: var(--text-secondary); }
 .pequeno { font-size: 13px; }
+.pular { position: absolute; left: -9999px; }
+.pular:focus { left: 16px; top: 16px; z-index: 10; background: var(--surface-1); padding: 8px 12px; border-radius: 8px; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 button, select {
-  font: inherit; font-size: 14px; color: var(--text-primary);
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px;
+  font: inherit; font-size: 13.5px; color: var(--text-primary);
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
-button:focus-visible, select:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
-  outline: 2px solid var(--series-1); outline-offset: 2px;
+button:hover, select:hover { border-color: var(--border-strong); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.largura { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+
+/* --- Navegação ----------------------------------------------------------- */
+.topo {
+  position: sticky; top: 0; z-index: 5;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--page) 86%, transparent);
+  border-bottom: 1px solid var(--border);
 }
-.aviso {
-  display: flex; gap: 10px; align-items: center; margin: 20px 0 0; padding: 10px 14px;
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+.topo .largura { display: flex; align-items: center; gap: 20px; height: 56px; }
+.marca { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
+.marca svg { width: 28px; height: 28px; }
+/* A palavra da marca, em Unbounded com degradê no ARENA: a única peça fora do IBM Plex. */
+.palavra { font-family: 'Unbounded', var(--fonte); font-weight: 800; letter-spacing: 0.02em; font-size: 15px; white-space: nowrap; }
+.palavra b { font-weight: inherit; background: linear-gradient(92deg, var(--palavra-inicio), var(--brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.links { display: flex; gap: 2px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.links a { text-decoration: none; color: var(--text-secondary); font-size: 13px; padding: 6px 8px; border-radius: 6px; white-space: nowrap; }
+.links a:hover { color: var(--text-primary); background: var(--surface-2); }
+.comandos { display: flex; gap: 8px; align-items: center; flex: none; }
+.comandos select { max-width: 172px; }
+.icone-botao { padding: 6px 9px; display: inline-flex; align-items: center; gap: 6px; }
+.icone-botao svg { width: 16px; height: 16px; }
+@media (max-width: 1260px) { .links { display: none; } .comandos { margin-left: auto; } }
+@media (max-width: 560px) { .topo .palavra { display: none; } .comandos select { max-width: 150px; } }
+
+/* --- Abertura ------------------------------------------------------------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 48px; align-items: start; padding: 64px 0 36px; }
+@media (max-width: 960px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 36px; } }
+.sobretitulo {
+  font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 18px;
 }
-.aviso svg { flex: none; }
-.filtros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 24px 0 0; }
-.segmentos { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.segmentos button { border: 0; border-radius: 0; background: transparent; }
-.segmentos button + button { border-left: 1px solid var(--border); }
-.segmentos button[aria-pressed="true"] { background: var(--grid); font-weight: 600; }
-.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; margin-top: 16px; }
-figure {
-  margin: 16px 0 0; padding: 16px 18px 12px;
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px;
+/* A data da medição, logo no topo: o resultado vale para as versões daquele mês. */
+.data-medicao {
+  display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px;
+  border: 1px solid var(--border-strong); color: var(--text-primary); text-transform: none; letter-spacing: 0;
 }
-.grade figure { margin: 0; }
-figcaption { margin-bottom: 8px; }
+.data-medicao::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.data-medicao.antiga::before, .data-medicao.simulada::before { background: var(--warning); }
+.titulo-grande { font-size: clamp(32px, 4.4vw, 52px); line-height: 1.08; margin: 0 0 18px; font-weight: 600; letter-spacing: -0.025em; }
+.titulo-grande em { font-style: normal; color: var(--text-secondary); }
+.lead { font-size: 17px; color: var(--text-secondary); max-width: 640px; }
+.lead strong { color: var(--text-primary); font-weight: 600; }
+.acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 30px; }
+.botao {
+  display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 500; font-size: 14px;
+  padding: 9px 16px; border-radius: 8px; border: 1px solid var(--border-strong); background: transparent;
+}
+.botao:hover { background: var(--surface-2); }
+.botao.principal { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.botao.principal:hover { background: var(--brand-strong); border-color: var(--brand-strong); }
+.numeros { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 32px; justify-content: start; padding-top: 22px; border-top: 1px solid var(--border); }
+@media (max-width: 560px) { .numeros { grid-template-columns: repeat(2, auto); } }
+.numeros div { display: flex; flex-direction: column; }
+.numeros strong { font-family: var(--mono); font-size: 22px; font-weight: 600; }
+.numeros span { font-size: 12.5px; color: var(--text-secondary); }
+
+/* Ficha da medição: quando, onde e com que critério. */
+.ficha { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-1); box-shadow: var(--sombra); overflow: hidden; }
+.ficha-topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.ficha-topo strong { font-size: 13px; font-weight: 600; }
+.ficha-topo span { font: 500 11.5px/1 var(--mono); color: var(--text-secondary); }
+.ficha dl { margin: 0; padding: 4px 18px 6px; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 18px; }
+.ficha dt, .ficha dd { padding: 9px 0; border-bottom: 1px solid var(--grid); }
+.ficha dt { font: 500 11px/1.5 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-tertiary); padding-top: 11px; }
+.ficha dd { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.ficha dt:last-of-type, .ficha dd:last-of-type { border-bottom: 0; }
+.ficha dd small { display: block; color: var(--text-tertiary); font-size: 12px; }
+.ficha a { color: var(--brand); text-decoration: none; font-family: var(--mono); font-size: 12.5px; }
+.ficha a:hover { text-decoration: underline; }
+
+/* Selo de cada stack: a cor dela com as letras. */
+.selo {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 30px; height: 30px; padding: 0 6px; border-radius: 7px;
+  font: 600 11.5px/1 var(--mono); color: var(--selo-texto); background: var(--cor);
+}
+.selo.grande { min-width: 42px; height: 42px; border-radius: 10px; font-size: 14px; }
+.selo.mini { min-width: 22px; height: 18px; border-radius: 5px; font-size: 9.5px; padding: 0 4px; }
+
+/* --- Seções ---------------------------------------------------------------- */
+section { padding: 64px 0 8px; }
+.cabeca-secao { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 32px; flex-wrap: wrap; margin-bottom: 20px; }
+.cabeca-secao > div { max-width: 720px; }
+.cabeca-secao p { color: var(--text-secondary); margin: 0; }
+.numero-secao { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: 0.06em; color: var(--brand); text-transform: uppercase; margin-bottom: 8px; }
+.grade { display: grid; gap: 16px; }
+.grade.duas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grade.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grade.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.grade.principal { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+.grade + .grade { margin-top: 16px; }
+@media (max-width: 1100px) { .grade.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grade.tres { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 820px) { .grade.duas, .grade.tres, .grade.quatro, .grade.principal { grid-template-columns: minmax(0, 1fr); } }
+.inteira { grid-column: 1 / -1; }
+
+/* --- Cartões ------------------------------------------------------------- */
+.cartao {
+  margin: 0; padding: 18px 18px 12px; position: relative; min-width: 0; display: flex; flex-direction: column;
+  background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--sombra);
+}
+.cartao-topo { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.cartao-topo .sub { font-size: 12.5px; color: var(--text-secondary); margin: 3px 0 0; line-height: 1.45; }
+.selo-simulado {
+  flex: none; font: 500 10px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); padding: 4px 6px; border-radius: 4px;
+}
 .grafico { position: relative; width: 100%; }
 .grafico svg { display: block; width: 100%; overflow: visible; }
-.grafico text { font-size: 12px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
-.grafico text.nome { fill: var(--text-primary); font-size: 13px; }
-.grafico text.valor { fill: var(--text-primary); }
-.linha-hover:hover rect.barra, .linha-hover:focus rect.barra { opacity: 0.85; }
-.legenda { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+.grafico text { font-family: var(--fonte); font-size: 12px; fill: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.grafico text.nome { fill: var(--text-primary); font-size: 12.5px; font-weight: 500; }
+.grafico text.valor { fill: var(--text-primary); font-family: var(--mono); font-size: 11.5px; }
+.grafico text.com-halo, .grafico text.com-halo + text.empate { paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; stroke-linejoin: round; }
+.grafico text.eixo { font-family: var(--mono); font-size: 10.5px; fill: var(--text-tertiary); }
+.grafico text.rank { font-family: var(--mono); font-size: 11px; fill: var(--text-tertiary); }
+.grafico text.selo-svg { font-family: var(--mono); font-size: 9px; font-weight: 600; fill: var(--selo-texto); }
+.grafico text.empate { font-size: 10.5px; fill: var(--text-tertiary); }
+.linha-hover:hover .barra, .linha-hover:focus .barra { filter: brightness(1.12); }
+/* Embaixo de cada gráfico, a tabela e o carimbo com a data: um print leva o contexto junto. */
+.rodape-cartao { margin-top: auto; padding-top: 6px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rodape-cartao details.tabela { margin-top: 0; flex: 1; min-width: 0; }
+.carimbo { flex: none; margin-left: auto; font: 400 10.5px/1.9 var(--mono); color: var(--text-tertiary); white-space: nowrap; }
+.experimento { margin-top: 28px; }
+.experimento:not([hidden]) ~ .experimento { border-top: 1px solid var(--border); padding-top: 26px; }
+.experimento > h3 { font-size: 18px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
+.experimento > p { color: var(--text-secondary); margin: 0 0 16px; max-width: 780px; }
+.experimento > p.conclusao { color: var(--text-primary); margin: 16px 0 0; border-left: 3px solid var(--brand); padding: 2px 0 2px 12px; }
+.etiqueta { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); border: 1px solid var(--border-strong); border-radius: 4px; padding: 2px 8px; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
 .legenda span { display: inline-flex; align-items: center; gap: 6px; }
-.chave { display: inline-block; width: 16px; height: 2px; border-radius: 1px; }
-.vazio { color: var(--text-secondary); padding: 12px 0; }
-details { margin-top: 8px; font-size: 13px; }
-summary { cursor: pointer; color: var(--text-secondary); }
+.chave { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.vazio { color: var(--text-secondary); padding: 12px 0; font-size: 13px; }
+details.tabela { margin-top: 6px; font-size: 12.5px; }
+details.tabela summary { cursor: pointer; color: var(--text-tertiary); font-size: 12px; list-style: none; display: inline-flex; gap: 6px; align-items: center; }
+details.tabela summary::-webkit-details-marker { display: none; }
+details.tabela summary::before { content: "▸"; font-size: 10px; }
+details.tabela[open] summary::before { content: "▾"; }
+details.tabela .rolagem { overflow-x: auto; }
 table { border-collapse: collapse; margin-top: 8px; width: 100%; }
-th, td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid var(--grid); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--text-secondary); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 12px; }
 .dica {
-  position: absolute; pointer-events: none; z-index: 2; min-width: 140px; max-width: 280px;
-  padding: 8px 10px; font-size: 13px; line-height: 1.4;
-  background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  position: absolute; pointer-events: none; z-index: 3; min-width: 150px; max-width: 290px;
+  padding: 9px 11px; font-size: 12.5px; line-height: 1.45;
+  background: var(--surface-3); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
-.dica strong { font-size: 15px; }
+.dica strong { font-family: var(--mono); font-size: 15px; }
 .dica .linha { display: flex; align-items: center; gap: 6px; }
-footer { margin-top: 56px; font-size: 13px; color: var(--text-secondary); }
+.dica .secundario { font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; font-size: 12px; border-radius: 999px;
+  background: transparent; border: 1px solid var(--border); color: var(--text-secondary);
+}
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--cor); }
+.chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--cor); background: color-mix(in srgb, var(--cor) 14%, transparent); }
+.segmentos { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 2px; background: var(--surface-1); }
+.segmentos button { border: 0; border-radius: 6px; background: transparent; padding: 6px 11px; font-size: 13px; color: var(--text-secondary); }
+.segmentos button[aria-pressed="true"] { background: var(--surface-3); color: var(--text-primary); font-weight: 600; }
+
+/* --- Avisos: dados simulados e medição antiga ---------------------------- */
+.aviso {
+  display: flex; gap: 12px; align-items: center; padding: 12px 16px; margin-top: 8px;
+  border-radius: 10px; border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  background: color-mix(in srgb, var(--warning) 8%, var(--surface-1)); font-size: 14px;
+}
+.aviso svg { flex: none; }
+
+/* --- Destaques ------------------------------------------------------------ */
+.destaque { padding: 18px 18px 18px 20px; border-radius: 12px; border: 1px solid var(--border); position: relative; overflow: hidden; background: var(--surface-1); box-shadow: var(--sombra); }
+.destaque::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--cor); }
+.destaque .rotulo { font: 500 11px/1.3 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); margin-bottom: 12px; }
+.destaque .quem { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.destaque .quem strong { font-size: 16px; font-weight: 600; }
+.destaque .valor { font-family: var(--mono); font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.destaque .valor small { font-family: var(--fonte); font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-left: 4px; letter-spacing: 0; }
+.destaque .comparacao { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+
+/* --- Competidores --------------------------------------------------------- */
+.competidores { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.competidor {
+  text-align: left; padding: 16px 14px 14px; border-radius: 12px; position: relative; overflow: hidden; cursor: pointer;
+  background: var(--surface-1); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; min-height: 210px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.competidor::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--cor); }
+.competidor:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.competidor[aria-pressed="true"] { border-color: var(--cor); box-shadow: 0 0 0 1px var(--cor) inset; }
+.competidor .linha1 { display: flex; justify-content: space-between; align-items: center; }
+.competidor .posicao { font: 600 12px/1 var(--mono); color: var(--text-tertiary); }
+.competidor h3 { font-size: 16px; font-weight: 600; }
+.competidor .versao { font-size: 12px; color: var(--text-secondary); margin-top: -6px; }
+.competidor .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.competidor .tag { font: 500 10.5px/1.3 var(--mono); padding: 4px 6px; border-radius: 4px; background: var(--surface-3); color: var(--text-secondary); }
+.competidor .metrica { margin-top: auto; }
+.competidor .metrica strong { font: 600 16px/1.2 var(--mono); }
+.competidor .metrica span { display: block; font-size: 11px; color: var(--text-tertiary); }
+.competidor .barrinha { height: 4px; border-radius: 4px; background: var(--grid); margin-top: 6px; overflow: hidden; }
+.competidor .barrinha i { display: block; height: 100%; background: var(--cor); border-radius: 4px; }
+
+/* --- Placar --------------------------------------------------------------- */
+.placar-rolagem { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-1); box-shadow: var(--sombra); }
+table.placar { margin: 0; border-collapse: separate; border-spacing: 0; min-width: 920px; }
+table.placar th, table.placar td { border-bottom: 1px solid var(--grid); padding: 0; }
+table.placar thead th { padding: 14px 10px 10px; font-size: 11.5px; font-weight: 600; color: var(--text-secondary); text-align: center; vertical-align: bottom; white-space: normal; line-height: 1.3; }
+table.placar thead th small { display: block; font: 500 10px/1.3 var(--mono); color: var(--text-tertiary); margin-top: 3px; }
+table.placar thead th:first-child { text-align: left; padding-left: 16px; }
+table.placar tbody tr:last-child td { border-bottom: 0; }
+table.placar tbody tr { cursor: pointer; }
+table.placar tbody tr:hover td.quem { background: var(--surface-2); }
+table.placar td.quem { padding: 8px 12px 8px 16px; position: sticky; left: 0; background: var(--surface-1); z-index: 1; }
+table.placar td.quem div { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+table.placar td.quem .pos { font: 600 11px var(--mono); color: var(--text-tertiary); width: 16px; }
+table.placar td.celula { text-align: center; padding: 3px; }
+/* Uma cor só, mais forte quanto mais perto da melhor; o texto fica legível nos dois temas. */
+table.placar td.celula span {
+  display: block; border-radius: 6px; padding: 9px 6px; font: 500 12px/1.2 var(--mono);
+  background: color-mix(in oklab, var(--brand) calc(var(--nota) * 50%), transparent);
+}
+table.placar td.celula span.melhor { box-shadow: 0 0 0 1.5px var(--text-primary) inset; font-weight: 600; }
+table.placar td.celula span.sem { background: transparent; color: var(--text-tertiary); }
+.escala-placar { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-secondary); margin-top: 12px; flex-wrap: wrap; }
+.escala-placar i { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--brand) 50%, transparent)); border: 1px solid var(--border); }
+.escala-placar b { display: inline-block; width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--text-primary) inset; vertical-align: middle; }
+
+/* --- Máquinas ------------------------------------------------------------- */
+.maquinas { display: flex; flex-direction: column; gap: 9px; }
+.maquinas .linha { display: grid; grid-template-columns: 104px 1fr 34px; align-items: center; gap: 10px; }
+.maquinas .quem { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; }
+.maquinas .icones { display: flex; flex-wrap: wrap; gap: 3px; }
+.maquinas .icones i { width: 9px; height: 13px; border-radius: 2px; background: var(--cor); }
+.maquinas .icones i.parcial { opacity: 0.45; }
+.maquinas .conta { font: 600 13px var(--mono); text-align: right; }
+
+/* --- Como funciona -------------------------------------------------------- */
+.palco { padding: 14px; }
+.palco-controles { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.palco-controles .segmentos button { font-size: 12.5px; padding: 6px 10px; }
+.palco-controles .segmentos button b { font-family: var(--mono); color: var(--brand); margin-right: 6px; font-weight: 600; }
+#animacao-tocar { min-width: 96px; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.animacao { overflow-x: auto; border-radius: 10px; }
+.animacao svg { display: block; width: 100%; min-width: 820px; height: auto; }
+
+/* --- Regras --------------------------------------------------------------- */
+.regra { padding: 18px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-1); box-shadow: var(--sombra); }
+.regra .icone { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-3); color: var(--brand); margin-bottom: 12px; }
+.regra .icone svg { width: 19px; height: 19px; }
+.regra h3 { font-size: 14px; margin-bottom: 6px; }
+.regra p { font-size: 13.5px; color: var(--text-secondary); margin: 0; }
+.limites { margin-top: 16px; padding: 18px 20px; border-radius: 12px; border: 1px solid var(--border); }
+.limites ul { margin: 8px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
+.limites li { margin-bottom: 4px; }
+
+/* --- Rodapé ----------------------------------------------------------------- */
+footer { margin-top: 72px; border-top: 1px solid var(--border); padding: 32px 0 48px; font-size: 13px; color: var(--text-secondary); }
+footer .largura { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+footer .marca svg { width: 36px; height: 36px; }
+footer nav { display: flex; gap: 18px; flex-wrap: wrap; }
+footer a:hover { color: var(--text-primary); }
 </style>
 </head>
 <body>
-<div class="viz-root">
-<main>
-  <header>
-    <div>
-      <h1>Stack-Arena</h1>
-      <p>A mesma API de um banco digital fictício em sete stacks, cada uma com 2 vCPUs, 1 GB de RAM e 20 conexões com o banco.</p>
-      <p class="secundario pequeno" id="meta"></p>
-    </div>
-    <button type="button" id="tema" aria-label="Alternar tema claro e escuro">Tema</button>
-  </header>
-  <div id="aviso"></div>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
-  <div class="filtros" role="group" aria-label="Stacks comparadas">
-    <span class="secundario pequeno">Stacks comparadas</span>
-    <div class="segmentos" id="filtro-grupo"></div>
+<!-- A marca: um patch de missão, com a pilha de camadas em órbita. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <radialGradient id="marca-visor" cx="42%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#2b1d6b"/>
+      <stop offset="0.6" stop-color="#160f3a"/>
+      <stop offset="1" stop-color="#0b0820"/>
+    </radialGradient>
+    <linearGradient id="marca-borda" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6bcff"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <clipPath id="marca-frente"><rect x="-20" y="70" width="170" height="70" transform="rotate(-16 64 70)"/></clipPath>
+    <symbol id="marca" viewBox="0 0 128 128">
+      <circle cx="64" cy="64" r="58" fill="url(#marca-visor)" stroke="url(#marca-borda)" stroke-width="5"/>
+      <circle cx="64" cy="64" r="50.5" fill="none" stroke="#3ee6f0" stroke-opacity="0.35" stroke-width="1.3" stroke-dasharray="2 4"/>
+      <g fill="#fff"><circle cx="34" cy="36" r="1.3" opacity=".8"/><circle cx="58" cy="22" r="1" opacity=".6"/><circle cx="94" cy="44" r="1.2" opacity=".7"/><circle cx="30" cy="84" r="1" opacity=".5"/><circle cx="90" cy="98" r="1.3" opacity=".6"/></g>
+      <ellipse cx="64" cy="70" rx="54" ry="15" transform="rotate(-16 64 70)" fill="none" stroke="#3ee6f0" stroke-width="3" opacity="0.4"/>
+      <g>
+        <path d="M64 75 90 88 64 101 38 88Z" fill="#7c4dff"/><path d="M38 88 64 101V108L38 95Z" fill="#5a2fd6"/><path d="M64 101 90 88V95L64 108Z" fill="#4321a6"/>
+        <path d="M64 60 90 73 64 86 38 73Z" fill="#b58cff"/><path d="M38 73 64 86V93L38 80Z" fill="#8f62f0"/><path d="M64 86 90 73V80L64 93Z" fill="#6c43cf"/>
+        <path d="M64 45 90 58 64 71 38 58Z" fill="#7ff0f6"/><path d="M38 58 64 71V78L38 65Z" fill="#22c3d1"/><path d="M64 71 90 58V65L64 78Z" fill="#14919e"/>
+        <path d="M57 54.5 53.5 58 57 61.5M71 54.5 74.5 58 71 61.5" fill="none" stroke="#120b2e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <ellipse cx="64" cy="70" rx="54" ry="15" transform="rotate(-16 64 70)" fill="none" stroke="#3ee6f0" stroke-width="3" clip-path="url(#marca-frente)"/>
+      <circle cx="105.5" cy="73.5" r="4.5" fill="#3ee6f0"/>
+      <path d="M99 17 103 9M108 25 116 22" stroke="#3ee6f0" stroke-width="3.2" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="viz-root">
+<header class="topo">
+  <div class="largura">
+    <a class="marca" href="#conteudo" aria-label="Stack Arena, início">
+      <svg aria-hidden="true"><use href="#marca"/></svg>
+      <span class="palavra">STACK <b>ARENA</b></span>
+    </a>
+    <nav class="links" aria-label="Seções">
+      <a href="#placar">Placar</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#capacidade">Capacidade</a>
+      <a href="#mesma-carga">Mesma carga</a>
+      <a href="#sobrecarga">Sobrecarga</a>
+      <a href="#partida">Partida</a>
+      <a href="#codigo">Código</a>
+      <a href="#secao-experimentos" id="link-experimentos" hidden>Experimentos</a>
+      <a href="#regras">Regras</a>
+    </nav>
+    <div class="comandos">
+      <label class="so-leitor" for="grupo">Stacks comparadas</label>
+      <select id="grupo" title="Stacks comparadas em todos os gráficos"></select>
+      <button type="button" class="icone-botao" id="tema" aria-label="Alternar tema claro e escuro">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+      </button>
+      <a class="botao icone-botao" href="https://github.com/IgorZanette/Stack-Arena" aria-label="Código no GitHub">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5Z"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo" class="largura">
+  <div class="hero">
+    <div>
+      <div class="sobretitulo"><span>Benchmark aberto de backends</span><span class="data-medicao" id="data-medicao" hidden></span></div>
+      <h1 class="titulo-grande">Sete linguagens. Um banco. <em>Quem aguenta mais?</em></h1>
+      <p class="lead" id="lead">Escrevemos <strong>a mesma API de um banco digital</strong> em Go, Rust, Zig, Java, Node.js, Bun e Python e colocamos todas sob carga <strong>na mesma máquina</strong>, cada uma com 2 vCPUs, 1 GB de RAM e 20 conexões com o PostgreSQL. A pergunta é simples: quantos clientes cada uma atende sem passar de 100 ms?</p>
+      <div class="acoes">
+        <a class="botao principal" href="#placar">Ver o placar <span aria-hidden="true">↓</span></a>
+        <a class="botao" href="#como-funciona">Como medimos</a>
+        <a class="botao" href="https://github.com/IgorZanette/Stack-Arena/tree/main/results">Dados brutos</a>
+      </div>
+      <div class="numeros" id="numeros"></div>
+    </div>
+    <aside class="ficha" id="ficha" aria-label="Ficha da medição"></aside>
   </div>
 
-  <section>
-    <h2>Capacidade no mix realista (S5)</h2>
-    <p class="secundario">Maior taxa que cada stack atende dentro do SLO: p99 abaixo de 100 ms e menos de 0,1% de erros, com 75% de extratos e 25% de transações. Mediana de 3 buscas; a linha fina vai da menor à maior.</p>
-    <div id="capacidade-s5"></div>
+  <div id="aviso"></div>
+
+  <section id="destaques-secao" style="padding-top: 32px">
+    <div class="grade quatro" id="destaques"></div>
   </section>
 
-  <section>
-    <h2>Capacidade nos outros cenários</h2>
-    <p class="secundario">Cada cenário isola uma parte do trabalho. As escalas são diferentes: compare as stacks dentro de cada gráfico.</p>
-    <div class="grade" id="capacidade-outros"></div>
-  </section>
-
-  <section>
-    <h2>Todas sob a mesma carga</h2>
-    <p class="secundario" id="taxa-comum-texto"></p>
-    <div class="filtros" role="group" aria-label="Cenário">
-      <span class="secundario pequeno">Cenário</span>
-      <div class="segmentos" id="filtro-taxa-comum"></div>
+  <section id="competidores-secao">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">Os competidores</div>
+        <h2>Sete stacks, um contrato</h2>
+        <p>Todas passam pelos mesmos testes de contrato antes de entrar na arena. Clique numa stack para destacá-la nos gráficos.</p>
+      </div>
     </div>
-    <div class="grade" id="taxa-comum"></div>
+    <div class="competidores" id="competidores"></div>
   </section>
 
-  <section>
-    <h2>Latência conforme a carga</h2>
-    <p class="secundario">Todas as taxas testadas nas buscas da capacidade. Escala logarítmica: cada linha da grade é 10 vezes a anterior.</p>
-    <div class="filtros">
-      <div class="segmentos" id="filtro-curva" role="group" aria-label="Cenário"></div>
-      <label class="secundario pequeno">Destaque <select id="destaque"></select></label>
+  <section id="placar">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">Placar geral</div>
+        <h2>Todos os resultados numa tabela</h2>
+        <p>Cada coluna é um teste. Quanto mais forte a cor, mais perto a stack ficou da melhor naquele teste; o contorno marca a melhor. Ordenado pela capacidade no mix realista.</p>
+      </div>
     </div>
-    <div id="curva"></div>
+    <div class="placar-rolagem"><table class="placar" id="tabela-placar"></table></div>
+    <div class="escala-placar"><span>longe da melhor</span><i></i><span>igual à melhor</span><span style="margin-left: 16px"><b></b> a melhor da coluna</span><span class="carimbo" data-carimbo></span></div>
   </section>
 
-  <section>
-    <h2>Acima da capacidade (S8)</h2>
-    <p class="secundario">A carga passa para 150% da capacidade de cada stack no S5 por 60 s e volta a 50%. Mostra quanto ela ainda entrega na sobrecarga e quanto tempo leva para voltar ao SLO.</p>
-    <div class="grade" id="saturacao"></div>
+  <section id="como-funciona">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">Como funciona</div>
+        <h2>Uma volta pela bancada</h2>
+        <p>Da preparação ao site, em sete passos. É uma ilustração, com números inventados; os resultados de verdade estão nos gráficos.</p>
+      </div>
+    </div>
+    <figure class="cartao palco">
+      <div class="palco-controles">
+        <button type="button" id="animacao-tocar">Pausar</button>
+        <div class="segmentos" id="animacao-etapas" role="group" aria-label="Passo da medição"></div>
+      </div>
+      <div class="animacao" id="animacao"></div>
+      <p class="so-leitor" id="animacao-texto"></p>
+    </figure>
   </section>
 
-  <section>
-    <h2>Partida e pegada (S7)</h2>
-    <p class="secundario">Sem carga. Pesa em serverless e em autoscaling, onde a API sobe e desce o tempo todo. Mediana de 3 partidas.</p>
-    <div class="grade" id="partida"></div>
+  <section id="capacidade">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">01 · Capacidade</div>
+        <h2>Até onde cada uma aguenta</h2>
+        <p>A maior taxa que cada stack atende com p99 abaixo de 100 ms e menos de 0,1% de erros. Barra é a mediana de 3 buscas; a linha fina vai da menor à maior.</p>
+      </div>
+    </div>
+    <div class="grade principal" id="capacidade-principal"></div>
+    <div class="grade duas" id="capacidade-outros"></div>
+    <div class="grade" id="curva"></div>
+  </section>
+
+  <section id="mesma-carga">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">02 · Todas na mesma carga</div>
+        <h2>Lado a lado, no mesmo ritmo</h2>
+        <p id="taxa-comum-texto"></p>
+      </div>
+      <div class="segmentos" id="filtro-cenario" role="group" aria-label="Cenário"></div>
+    </div>
+    <div class="grade tres" id="taxa-comum"></div>
+    <div class="grade duas" id="taxa-comum-detalhe"></div>
+  </section>
+
+  <section id="sobrecarga">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">03 · Sobrecarga</div>
+        <h2>E quando a carga passa do limite?</h2>
+        <p>Por 60 s, cada stack recebe 150% da própria capacidade no mix realista; depois a carga cai para 50%. Quanto ela ainda entrega, e em quanto tempo volta ao normal.</p>
+      </div>
+    </div>
+    <div class="grade duas" id="saturacao"></div>
+  </section>
+
+  <section id="partida">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">04 · Partida e pegada</div>
+        <h2>Quanto custa ficar no ar</h2>
+        <p>Sem carga: o tempo até a primeira resposta, a memória parada e o tamanho da imagem. Pesa em serverless e em autoscaling, onde a API sobe e desce o tempo todo. Mediana de 3 partidas.</p>
+      </div>
+    </div>
+    <div class="grade principal" id="partida-graficos"></div>
+  </section>
+
+  <section id="codigo">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">05 · Código</div>
+        <h2>Quanto código cada uma precisou</h2>
+        <p>A mesma API, contada sem testes, comentários e linhas em branco. Não é nota de qualidade: mostra quanto cada stack pede para chegar ao mesmo contrato.</p>
+      </div>
+    </div>
+    <div class="grade principal" id="codigo-graficos"></div>
   </section>
 
   <section id="secao-experimentos" hidden>
-    <h2>Experimento: Express × Fastify × Hono</h2>
-    <p class="secundario">O mesmo Node, o mesmo driver e o mesmo código fora das rotas; só o framework muda. As três versões foram medidas lado a lado, no fim da medição, e não entram nos gráficos acima. Fastify é a versão do Node usada no resto da página.</p>
-    <div class="grade" id="experimentos"></div>
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">06 · Experimentos</div>
+        <h2>Uma coisa muda, o resto fica igual</h2>
+        <p>Perguntas que a comparação principal deixa no ar. Cada experimento muda uma coisa só e roda no fim da medição, com a mesma régua, fora dos gráficos acima.</p>
+      </div>
+    </div>
+    <div class="experimento" id="experimento-frameworks" hidden>
+      <h3><span class="etiqueta">Framework</span>Express × Fastify × Hono</h3>
+      <p>O mesmo Node, o mesmo driver e o mesmo código fora das rotas; só o framework muda. Fastify é a versão do Node usada no resto da página.</p>
+      <div class="grade tres" id="graficos-frameworks"></div>
+    </div>
+    <div class="experimento" id="experimento-java" hidden>
+      <h3><span class="etiqueta">Compilação</span>Java na JVM × Java nativo</h3>
+      <p>O mesmo código da Java, compilado com o GraalVM para um binário nativo: sem JVM e sem JIT. A promessa é subir rápido e gastar pouca memória; a pergunta é quanto isso custa sob carga.</p>
+      <div class="grade quatro" id="graficos-java"></div>
+    </div>
+    <div class="experimento" id="experimento-banco" hidden>
+      <h3><span class="etiqueta">Rede</span>E se o banco estivesse em outra máquina?</h3>
+      <p>No resto da página, o banco fica na mesma máquina que a API. Aqui, cada pacote da API para o banco espera 1 ms a mais, como numa rede entre máquinas. Cada consulta passa a esperar a rede, e a conexão fica presa ao pool de 20 por mais tempo.</p>
+      <div class="grade principal" id="graficos-banco"></div>
+      <p class="conclusao" id="conclusao-banco" hidden></p>
+    </div>
   </section>
 
-  <footer>
-    <p>Como foi medido, o que os números não dizem e os dados brutos: <a href="https://github.com/IgorZanette/Stack-Arena/blob/main/docs/metodologia.md">metodologia</a> e <a href="https://github.com/IgorZanette/Stack-Arena">repositório</a>.</p>
-    <p>Diferenças menores que a variação entre as repetições não devem ser lidas como vitória.</p>
-  </footer>
+  <section id="regras">
+    <div class="cabeca-secao">
+      <div>
+        <div class="numero-secao">Regras da arena</div>
+        <h2>Por que a comparação é justa</h2>
+        <p>As mesmas condições para todas. Os detalhes, com cada decisão e o motivo, estão na <a href="https://github.com/IgorZanette/Stack-Arena/blob/main/docs/metodologia.md">metodologia</a>.</p>
+      </div>
+    </div>
+    <div class="grade tres" id="lista-regras"></div>
+    <div class="limites">
+      <h3>O que estes números não dizem</h3>
+      <ul>
+        <li>São 2 vCPUs por API. Com mais núcleos, a ordem pode mudar.</li>
+        <li>O banco está na mesma máquina, sem rede no caminho. Em produção, cada consulta pagaria a rede até ele; o experimento do banco remoto mostra o efeito de 1 ms.</li>
+        <li>É uma implementação idiomática por stack, com bibliotecas comuns em produção. Outra escolha de framework muda o resultado, como mostra o experimento com o Node.</li>
+        <li>Diferenças menores que a variação entre as 3 repetições não são vitória; os gráficos marcam esses empates.</li>
+      </ul>
+    </div>
+  </section>
 </main>
+
+<footer>
+  <div class="largura">
+    <div>
+      <a class="marca" href="#conteudo"><svg aria-hidden="true"><use href="#marca"/></svg><span class="palavra">STACK <b>ARENA</b></span></a>
+      <p style="margin-top: 12px">Feito por Igor Zanette e Marco Antônio Santolin. Código e dados sob licença MIT.</p>
+      <p id="rodape-meta" class="mono pequeno"></p>
+    </div>
+    <nav aria-label="Links">
+      <a href="https://github.com/IgorZanette/Stack-Arena">Repositório</a>
+      <a href="https://github.com/IgorZanette/Stack-Arena/blob/main/docs/metodologia.md">Metodologia</a>
+      <a href="https://github.com/IgorZanette/Stack-Arena/blob/main/docs/equidade.md">Regras de equidade</a>
+      <a href="https://github.com/IgorZanette/Stack-Arena/tree/main/results">Dados brutos</a>
+    </nav>
+  </div>
+</footer>
 </div>
 
+<script>
+/*ANIMACAO*/
+</script>
+<script>
+// Toca a animação em loop, só enquanto ela está na tela.
+(() => {
+  const area = document.getElementById('animacao');
+  const botao = document.getElementById('animacao-tocar');
+  const texto = document.getElementById('animacao-texto');
+  if (typeof AnimacaoMedicao === 'undefined') { document.getElementById('como-funciona').hidden = true; return; }
+  const { CAPITULOS, DURACAO, quadro } = AnimacaoMedicao;
+  const pedido = new URLSearchParams(location.search).get('animacao');
+  let t = pedido ? Number(pedido) : 0;
+  let tocando = !pedido && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visivel = true;
+  let anterior = null;
+  let capituloMostrado = -1;
+  const ICONE = {
+    pausar: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="1" width="3" height="10" rx="1" fill="currentColor"/><rect x="7" y="1" width="3" height="10" rx="1" fill="currentColor"/></svg>',
+    tocar: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7.5-4.5z" fill="currentColor"/></svg>',
+  };
+
+  function capituloDe(tempo) {
+    const x = ((tempo % DURACAO) + DURACAO) % DURACAO;
+    return CAPITULOS.findIndex((c) => x >= c.ini && x < c.fim);
+  }
+  function desenhar() {
+    area.innerHTML = quadro(t);
+    const i = capituloDe(t);
+    if (i !== capituloMostrado) {
+      capituloMostrado = i;
+      texto.textContent = `Passo ${i + 1}, ${CAPITULOS[i].nome}: ${CAPITULOS[i].texto}`;
+      for (const [j, b] of [...document.querySelectorAll('#animacao-etapas button')].entries()) b.setAttribute('aria-pressed', String(j === i));
+    }
+  }
+  function passo(agora) {
+    if (anterior != null) t = (t + Math.min(0.1, (agora - anterior) / 1000)) % DURACAO;
+    anterior = agora;
+    desenhar();
+    // ~30 quadros por segundo bastam e poupam CPU.
+    if (tocando && visivel) setTimeout(() => requestAnimationFrame(passo), 33);
+    else anterior = null;
+  }
+  function tocar(sim) {
+    const estava = tocando && visivel;
+    tocando = sim;
+    botao.innerHTML = `${sim ? ICONE.pausar : ICONE.tocar}<span>${sim ? 'Pausar' : 'Tocar'}</span>`;
+    if (!estava && tocando && visivel) requestAnimationFrame(passo);
+  }
+  const etapas = document.getElementById('animacao-etapas');
+  CAPITULOS.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>`;
+    b.append(document.createTextNode(c.nome));
+    b.addEventListener('click', () => { t = c.ini + 0.001; capituloMostrado = -1; desenhar(); });
+    etapas.append(b);
+  });
+  botao.addEventListener('click', () => tocar(!tocando));
+  new IntersectionObserver(([entrada]) => {
+    const estava = tocando && visivel;
+    visivel = entrada.isIntersecting;
+    if (!estava && tocando && visivel) requestAnimationFrame(passo);
+  }).observe(area);
+  tocar(tocando);
+  desenhar();
+})();
+</script>
 <script>
 const DADOS = /*DADOS*/null;
 
 const CENARIOS = {
-  S1: { nome: 'Overhead', unidade: 'req/s' },
-  S2: { nome: 'Leitura', unidade: 'req/s' },
-  S3: { nome: 'Escrita concorrente', unidade: 'req/s' },
-  S4: { nome: 'Login com bcrypt', unidade: 'logins/s' },
-  S5: { nome: 'Mix realista', unidade: 'req/s' },
-  S6: { nome: 'Streaming de IA', unidade: 'conversas' },
+  S1: { nome: 'Overhead', curto: 'Overhead', unidade: 'req/s' },
+  S2: { nome: 'Leitura', curto: 'Leitura', unidade: 'req/s' },
+  S3: { nome: 'Escrita concorrente', curto: 'Escrita', unidade: 'req/s' },
+  S4: { nome: 'Login com bcrypt', curto: 'Login', unidade: 'logins/s' },
+  S5: { nome: 'Mix realista', curto: 'Mix', unidade: 'req/s' },
+  S6: { nome: 'Streaming de IA', curto: 'IA', unidade: 'conversas' },
 };
 const SLO = { S4: 500, S6: 1100 };
-// Como o código roda. O CPython 3.15 tem um JIT experimental, desligado por padrão.
-const EXECUCAO = { go: 'compilada', rust: 'compilada', zig: 'compilada', node: 'JIT', bun: 'JIT', java: 'JIT', python: 'interpretada', 'node-express': 'JIT', 'node-hono': 'JIT' };
+const CURTO = { go: 'Go', rust: 'Rs', zig: 'Zg', java: 'Jv', node: 'Nd', bun: 'Bn', python: 'Py', 'node-express': 'Ex', 'node-hono': 'Ho', 'java-nativo': 'Jn' };
+const EXECUCAO = { 'node-express': 'JIT', 'node-hono': 'JIT', 'java-nativo': 'compilada' };
+for (const [s, info] of Object.entries(DADOS.info || {})) EXECUCAO[s] = info.execucao;
 const POR_EXECUCAO = {
   compiladas: DADOS.stacks.filter((s) => EXECUCAO[s] === 'compilada'),
   jit: DADOS.stacks.filter((s) => EXECUCAO[s] === 'JIT'),
@@ -210,7 +746,56 @@ const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const SIMULADO = DADOS.meta.simulado;
 
-const estado = { grupo: 'todas', taxaComum: 'S5', curva: 'S5', destaque: DADOS.stacks.includes('go') ? 'go' : DADOS.stacks[0] };
+// --- Data da medição ---------------------------------------------------------
+// O resultado vale para as versões daquele mês. A data aparece no topo, na ficha, em
+// cada gráfico e no rodapé, e a página avisa quando a medição passa de um ano. As
+// datas usam o fuso de quem mediu, para não mudarem com o de quem lê.
+const FUSO = 'America/Sao_Paulo';
+const INICIO = DADOS.meta.inicio ? new Date(DADOS.meta.inicio) : null;
+const FIM = DADOS.meta.fim ? new Date(DADOS.meta.fim) : INICIO;
+
+function partesDaData(data) {
+  const partes = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(data);
+  const valor = (tipo) => partes.find((p) => p.type === tipo).value;
+  return { dia: valor('day'), mes: valor('month'), ano: valor('year') };
+}
+
+/** "8 a 11 de janeiro de 2027": só repete o que muda entre o começo e o fim. */
+function periodo(de, ate) {
+  const a = partesDaData(de || ate);
+  const b = partesDaData(ate);
+  if (a.ano !== b.ano) return `${a.dia} de ${a.mes} de ${a.ano} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  if (a.mes !== b.mes) return `${a.dia} de ${a.mes} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  if (a.dia !== b.dia) return `${a.dia} a ${b.dia} de ${b.mes} de ${b.ano}`;
+  return `${b.dia} de ${b.mes} de ${b.ano}`;
+}
+
+const mesDaMedicao = (data, mes = 'long') => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, month: mes, year: 'numeric' }).format(data);
+
+/** Meses inteiros desde a medição; negativo se a data ainda não chegou, como na prévia. */
+function mesesDesde(data, agora = new Date()) {
+  const meses = (agora.getFullYear() - data.getFullYear()) * 12 + agora.getMonth() - data.getMonth();
+  return agora.getDate() < data.getDate() ? meses - 1 : meses;
+}
+
+function textoDaIdade(meses) {
+  if (meses < 0) return '';
+  if (meses === 0) return 'há menos de um mês';
+  const contar = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const anos = Math.floor(meses / 12);
+  const resto = meses % 12;
+  if (!anos) return `há ${contar(resto, 'mês', 'meses')}`;
+  return `há ${contar(anos, 'ano', 'anos')}${resto ? ` e ${contar(resto, 'mês', 'meses')}` : ''}`;
+}
+
+const IDADE = FIM ? mesesDesde(FIM) : -1;
+const ANTIGA = !SIMULADO && IDADE >= 12;
+const CARIMBO = SIMULADO ? 'Stack Arena · dados simulados' : FIM ? `Stack Arena · medição de ${mesDaMedicao(FIM, 'short')}` : 'Stack Arena';
+
+/** "Intel Core i7-14700KF", sem as marcas registradas do /proc/cpuinfo. */
+const nomeDaCpu = () => (DADOS.meta.maquina?.cpu || '').replace(/\((R|TM)\)/g, '').replace(/\s+CPU\b|\s*@.*$/g, '').replace(/\s+/g, ' ').trim();
+
+const estado = { grupo: 'todas', cenario: 'S5', curva: 'S5', destaque: DADOS.stacks.includes('go') ? 'go' : DADOS.stacks[0] };
 
 // --- Utilidades ------------------------------------------------------------
 
@@ -218,26 +803,32 @@ const estado = { grupo: 'todas', taxaComum: 'S5', curva: 'S5', destaque: DADOS.s
 function el(tag, atributos = {}, ...filhos) {
   const elemento = document.createElement(tag);
   for (const [nome, valor] of Object.entries(atributos)) {
+    if (valor == null || valor === false) continue;
     if (nome === 'texto') elemento.textContent = valor;
     else if (nome.startsWith('on')) elemento.addEventListener(nome.slice(2), valor);
     else elemento.setAttribute(nome, valor);
   }
-  for (const filho of filhos) if (filho != null) elemento.append(filho);
+  for (const filho of filhos) if (filho != null && filho !== false) elemento.append(filho);
   return elemento;
 }
 
 function svg(tag, atributos = {}, texto) {
   const elemento = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [nome, valor] of Object.entries(atributos)) elemento.setAttribute(nome, valor);
+  for (const [nome, valor] of Object.entries(atributos)) if (valor != null) elemento.setAttribute(nome, valor);
   if (texto != null) elemento.textContent = texto;
   return elemento;
 }
 
-const formatar = (valor) => (valor >= 100 ? numero.format(valor) : decimal.format(valor));
-const nome = (stack) => DADOS.nomes[stack];
+const formatar = (valor) => (Math.abs(valor) >= 100 ? numero.format(valor) : decimal.format(valor));
+const nome = (stack) => DADOS.nomes[stack] || stack;
+const cor = (stack) => `var(--stack-${stack})`;
 const stacksDoGrupo = () => DADOS.grupos[estado.grupo] || POR_EXECUCAO[estado.grupo] || DADOS.stacks;
 /** Os grupos por execução não têm taxa comum própria: usam a de todas. */
 const grupoDaTaxaComum = (cenario) => (DADOS.taxa_comum[cenario]?.[estado.grupo] ? estado.grupo : 'todas');
+
+function selo(stack, classe = '') {
+  return el('span', { class: `selo ${classe}`, style: `--cor: ${cor(stack)}`, 'aria-hidden': 'true', texto: CURTO[stack] || stack.slice(0, 2) });
+}
 
 /** Limite do eixo: um número redondo acima do maior valor, e os ticks até ele. */
 function escala(maximo, quantos = 4) {
@@ -251,11 +842,22 @@ function escala(maximo, quantos = 4) {
   return { maximo: topo, ticks };
 }
 
+/** Escala logarítmica entre potências de 10 que cobrem os valores. */
+function escalaLog(minimo, maximo) {
+  const de = 10 ** Math.floor(Math.log10(Math.max(minimo, 1e-3)));
+  const ate = 10 ** Math.ceil(Math.log10(Math.max(maximo, de * 10)));
+  const ticks = [];
+  for (let d = de; d <= ate * 1.001; d *= 10) ticks.push(d);
+  return { de, ate, ticks, f: (v) => (Math.log10(Math.max(v, de)) - Math.log10(de)) / (Math.log10(ate) - Math.log10(de)) };
+}
+
 function compacto(valor) {
   if (valor >= 1e6) return `${decimal.format(valor / 1e6)} mi`;
   if (valor >= 10000) return `${numero.format(valor / 1000)} mil`;
+  if (valor > 0 && valor < 1) return decimal.format(valor);
   return numero.format(valor);
 }
+const ms = (v) => (v >= 1000 ? `${decimal.format(v / 1000)} s` : `${formatar(v)} ms`);
 
 // --- Dica (tooltip) --------------------------------------------------------
 
@@ -268,8 +870,8 @@ function mostrarDica(container, x, y, montar) {
   dica.replaceChildren();
   montar(dica);
   const largura = container.clientWidth;
-  dica.style.left = `${Math.min(Math.max(x + 12, 0), largura - dica.offsetWidth)}px`;
-  dica.style.top = `${Math.max(y - dica.offsetHeight - 8, 0)}px`;
+  dica.style.left = `${Math.min(Math.max(x + 14, 0), largura - dica.offsetWidth)}px`;
+  dica.style.top = `${Math.max(y - dica.offsetHeight - 10, 0)}px`;
   dica.hidden = false;
 }
 
@@ -278,119 +880,153 @@ function esconderDica(container) {
   if (dica) dica.hidden = true;
 }
 
+function linhaDaDica(stack, texto, secundario) {
+  return el('div', { class: 'linha' }, el('i', { class: 'chave', style: `background: ${cor(stack)}` }), el('span', { texto }), secundario ? el('span', { class: 'secundario', texto: secundario }) : null);
+}
+
 // --- Cartão de gráfico -----------------------------------------------------
 
-function cartao(titulo, subtitulo) {
+function cartao(destino, { titulo, subtitulo, classe = '' }) {
   const grafico = el('div', { class: 'grafico' });
   const legenda = el('div', { class: 'legenda' });
-  const tabela = el('details', {}, el('summary', { texto: 'Ver tabela' }));
+  const tabela = el('details', { class: 'tabela' }, el('summary', { texto: 'Ver os números' }));
   const figura = el(
     'figure',
-    {},
+    { class: `cartao ${classe}` },
     el(
-      'figcaption',
-      {},
-      el('h3', { texto: titulo }),
-      el('p', { class: 'secundario pequeno', texto: subtitulo + (SIMULADO ? ' Dados simulados.' : '') }),
+      'div',
+      { class: 'cartao-topo' },
+      el('figcaption', {}, el('h3', { texto: titulo }), subtitulo ? el('p', { class: 'sub', texto: subtitulo }) : null),
+      SIMULADO ? el('span', { class: 'selo-simulado', title: 'Números inventados para desenvolver o site', texto: 'simulado' }) : null,
     ),
     legenda,
     grafico,
-    tabela,
+    el('div', { class: 'rodape-cartao' }, tabela, el('span', { class: 'carimbo', texto: CARIMBO })),
   );
+  destino.append(figura);
   return { figura, grafico, legenda, tabela };
 }
 
 function preencherTabela(detalhes, cabecalho, linhas) {
-  detalhes.querySelector('table')?.remove();
+  detalhes.querySelector('.rolagem')?.remove();
   const tabela = el('table');
   tabela.append(el('tr', {}, ...cabecalho.map(([texto, numerica]) => el('th', { class: numerica ? 'num' : '', texto }))));
   for (const linha of linhas) {
     tabela.append(el('tr', {}, ...linha.map((celula, i) => el('td', { class: cabecalho[i][1] ? 'num' : '', texto: celula }))));
   }
-  detalhes.append(tabela);
+  detalhes.append(el('div', { class: 'rolagem' }, tabela));
+}
+
+function vazio(grafico, tabela, texto = 'Ainda não medido.') {
+  grafico.append(el('p', { class: 'vazio', texto }));
+  tabela.remove();
+}
+
+/** Redesenha quando a largura muda; a altura, que o próprio desenho define, não conta. */
+function aoMudarLargura(elemento, desenhar) {
+  let largura = 0;
+  new ResizeObserver(() => {
+    if (Math.abs(elemento.clientWidth - largura) < 1) return;
+    largura = elemento.clientWidth;
+    desenhar();
+  }).observe(elemento);
 }
 
 // --- Barras horizontais ----------------------------------------------------
 
 /**
- * Uma série, uma cor. `linhas`: { stack, mediana, minimo, maximo, prefixo, nota, vazio }.
+ * Uma barra por stack, na cor dela, com o nome e o selo ao lado.
+ * `linhas`: { stack, mediana, minimo, maximo, prefixo, sufixo, nota, vazio }.
+ * `sufixo` é um texto curto depois do valor, como o número de dependências.
  * `vazio` é o texto de uma stack sem valor (não medida, desclassificada).
+ * Quem tem a faixa entre repetições sobreposta à da primeira ganha a marca de empate.
  */
-function barras(destino, { titulo, subtitulo, unidade, melhor = 'maior', linhas, valor = (v) => v, nomes = DADOS.nomes }) {
-  const nome = (stack) => nomes[stack];
-  const { figura, grafico, tabela } = cartao(titulo, subtitulo);
-  destino.append(figura);
-  if (!linhas.length) {
-    grafico.append(el('p', { class: 'vazio', texto: 'Ainda não medido.' }));
-    tabela.remove();
-    return;
-  }
+function barras(destino, { titulo, subtitulo, unidade, melhor = 'maior', linhas, valor = (v) => v, nomes = DADOS.nomes, classe = '', empates = true, legenda: itens }) {
+  const nomeDe = (stack) => nomes[stack] || stack;
+  const { figura, grafico, legenda, tabela } = cartao(destino, { titulo, subtitulo, classe });
+  if (!linhas.length) return vazio(grafico, tabela);
+  if (itens) legenda.append(...itens.map(([icone, texto]) => el('span', {}, svgIcone(icone), document.createTextNode(texto))));
   const comValor = linhas.filter((l) => !l.vazio);
   comValor.sort((a, b) => (melhor === 'maior' ? b.mediana - a.mediana : a.mediana - b.mediana));
   const ordenadas = [...comValor, ...linhas.filter((l) => l.vazio)];
+  const lider = comValor[0];
+  const empata = (l) =>
+    empates && lider && l !== lider && l.minimo != null && lider.minimo != null &&
+    (melhor === 'maior' ? l.maximo >= lider.minimo : l.minimo <= lider.maximo);
 
   const desenhar = () => {
     grafico.replaceChildren();
-    const largura = Math.max(grafico.clientWidth, 280);
-    const esquerda = 72;
-    const direita = 84;
-    const linhaAltura = 32;
-    const barra = 20;
-    const topo = 4;
+    const largura = Math.max(grafico.clientWidth, 260);
+    const estreito = largura < 380;
+    const esquerda = 112;
+    const direita = estreito ? 64 : 86;
+    const linhaAltura = 27;
+    const barra = 13;
+    const topo = 2;
     const alturaPlot = ordenadas.length * linhaAltura;
-    const altura = topo + alturaPlot + 24;
-    const { maximo, ticks } = escala(Math.max(...comValor.map((l) => valor(l.maximo ?? l.mediana)), 0), largura < 400 ? 3 : 4);
-    // `escalado` recebe valores já na unidade do eixo, como os ticks; `x`, os dados brutos.
+    const altura = topo + alturaPlot + 20;
+    const { maximo, ticks } = escala(Math.max(...comValor.map((l) => valor(Math.max(l.maximo ?? l.mediana, l.fundo ?? 0))), 0), estreito ? 1 : largura < 520 ? 2 : 3);
     const escalado = (v) => esquerda + (v / maximo) * (largura - esquerda - direita);
     const x = (v) => escalado(valor(v));
     const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'list', 'aria-label': titulo });
 
     for (const t of ticks) {
-      desenho.append(svg('line', { x1: escalado(t), x2: escalado(t), y1: topo, y2: topo + alturaPlot, stroke: t === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
-      desenho.append(svg('text', { x: escalado(t), y: altura - 6, 'text-anchor': 'middle' }, compacto(t)));
+      desenho.append(svg('line', { x1: escalado(t), x2: escalado(t), y1: topo, y2: topo + alturaPlot, stroke: t === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1, 'stroke-dasharray': t === 0 ? null : '2 3' }));
+      desenho.append(svg('text', { class: 'eixo', x: escalado(t), y: altura - 4, 'text-anchor': 'middle' }, compacto(t)));
     }
 
     ordenadas.forEach((linha, i) => {
-      const y = topo + i * linhaAltura + (linhaAltura - barra) / 2;
+      const meio = topo + i * linhaAltura + linhaAltura / 2;
+      const y = meio - barra / 2;
       const grupo = svg('g', { class: 'linha-hover', tabindex: 0, role: 'listitem' });
-      const rotulo = linha.vazio
-        ? `${nome(linha.stack)}: ${linha.vazio}`
-        : `${nome(linha.stack)}: ${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}`;
-      grupo.setAttribute('aria-label', rotulo + (linha.nota ? `. ${linha.nota}` : ''));
+      const texto = linha.vazio ? linha.vazio : `${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}`;
+      grupo.setAttribute('aria-label', `${nomeDe(linha.stack)}: ${texto}${empata(linha) ? ', empate técnico com o primeiro' : ''}${linha.nota ? `. ${linha.nota}` : ''}`);
       grupo.append(svg('rect', { x: 0, y: topo + i * linhaAltura, width: largura, height: linhaAltura, fill: 'transparent' }));
-      grupo.append(svg('text', { class: 'nome', x: 0, y: y + barra / 2 + 4 }, nome(linha.stack)));
+      if (!linha.vazio) grupo.append(svg('text', { class: 'rank', x: 0, y: meio + 4 }, String(i + 1)));
+      grupo.append(svg('rect', { x: 15, y: meio - 8, width: 22, height: 16, rx: 5, fill: cor(linha.stack) }));
+      grupo.append(svg('text', { class: 'selo-svg', x: 26, y: meio + 3, 'text-anchor': 'middle' }, CURTO[linha.stack] || ''));
+      grupo.append(svg('text', { class: 'nome', x: 44, y: meio + 4 }, nomeDe(linha.stack)));
       if (linha.vazio) {
-        grupo.append(svg('text', { x: esquerda, y: y + barra / 2 + 4 }, linha.vazio));
+        grupo.append(svg('text', { x: esquerda + 4, y: meio + 4 }, linha.vazio));
       } else {
-        const fim = x(linha.mediana);
+        const fim = Math.max(x(linha.mediana), esquerda + 2);
         const raio = Math.min(4, fim - esquerda);
+        // A barra clara de fundo: o mesmo valor em outra condição, para comparar.
+        if (linha.fundo != null) {
+          grupo.append(svg('rect', { x: esquerda, y: y - 1, width: Math.max(x(linha.fundo) - esquerda, 2), height: barra + 2, rx: 4, fill: cor(linha.stack), 'fill-opacity': 0.18, stroke: cor(linha.stack), 'stroke-opacity': 0.6, 'stroke-dasharray': '3 2' }));
+        }
         grupo.append(
           svg('path', {
             class: 'barra',
             d: `M${esquerda},${y}H${fim - raio}A${raio},${raio} 0 0 1 ${fim},${y + raio}V${y + barra - raio}A${raio},${raio} 0 0 1 ${fim - raio},${y + barra}H${esquerda}Z`,
-            fill: 'var(--series-1)',
+            fill: cor(linha.stack),
           }),
         );
         let ponta = fim;
         if (linha.minimo != null && linha.maximo != null && linha.maximo > linha.minimo) {
-          const meio = y + barra / 2;
           const [a, b] = [x(linha.minimo), x(linha.maximo)];
-          grupo.append(svg('line', { x1: a, x2: b, y1: meio, y2: meio, stroke: 'var(--text-secondary)', 'stroke-width': 1 }));
-          for (const p of [a, b]) grupo.append(svg('line', { x1: p, x2: p, y1: meio - 4, y2: meio + 4, stroke: 'var(--text-secondary)', 'stroke-width': 1 }));
+          grupo.append(svg('line', { x1: a, x2: b, y1: meio, y2: meio, stroke: 'var(--text-primary)', 'stroke-width': 1, opacity: 0.7 }));
+          for (const p of [a, b]) grupo.append(svg('line', { x1: p, x2: p, y1: meio - 4, y2: meio + 4, stroke: 'var(--text-primary)', 'stroke-width': 1, opacity: 0.7 }));
           ponta = Math.max(fim, b);
         }
-        grupo.append(svg('text', { class: 'valor', x: ponta + 6, y: y + barra / 2 + 4 }, `${linha.prefixo || ''}${formatar(valor(linha.mediana))}`));
+        // Sobre a barra de fundo, o contorno da cor do cartão mantém o número legível.
+        grupo.append(svg('text', { class: `valor${linha.fundo != null ? ' com-halo' : ''}`, x: ponta + 6, y: meio + 4 }, `${linha.prefixo || ''}${formatar(valor(linha.mediana))}`));
+        if (empata(linha)) {
+          const largo = `${linha.prefixo || ''}${formatar(valor(linha.mediana))}`.length * 7;
+          grupo.append(svg('text', { class: 'empate', x: ponta + 10 + largo, y: meio + 4 }, '≈ 1º'));
+        } else if (linha.sufixo) {
+          const largo = `${linha.prefixo || ''}${formatar(valor(linha.mediana))}`.length * 7;
+          grupo.append(svg('text', { class: 'empate', x: ponta + 10 + largo, y: meio + 4 }, linha.sufixo));
+        }
       }
       const dica = (evento) => {
         const caixa = grafico.getBoundingClientRect();
         const px = evento.clientX ? evento.clientX - caixa.left : esquerda;
         mostrarDica(grafico, px, y, (d) => {
-          if (linha.vazio) d.append(el('strong', { texto: linha.vazio }));
-          else d.append(el('strong', { texto: `${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}` }));
-          d.append(el('div', { class: 'secundario', texto: `${nome(linha.stack)}, ${EXECUCAO[linha.stack]}` }));
-          if (!linha.vazio && linha.minimo != null) {
-            d.append(el('div', { class: 'secundario', texto: `de ${formatar(valor(linha.minimo))} a ${formatar(valor(linha.maximo))}` }));
-          }
+          d.append(el('div', { class: 'linha' }, selo(linha.stack, 'mini'), el('span', { texto: `${nomeDe(linha.stack)}, ${EXECUCAO[linha.stack] || ''}` })));
+          d.append(el('strong', { texto: linha.vazio || `${linha.prefixo || ''}${formatar(valor(linha.mediana))} ${unidade}` }));
+          if (!linha.vazio && linha.minimo != null) d.append(el('div', { class: 'secundario', texto: `de ${formatar(valor(linha.minimo))} a ${formatar(valor(linha.maximo))} nas repetições` }));
+          if (empata(linha)) d.append(el('div', { texto: 'Empate técnico: a faixa se sobrepõe à da primeira.' }));
           if (linha.nota) d.append(el('div', { texto: linha.nota }));
         });
       };
@@ -403,20 +1039,21 @@ function barras(destino, { titulo, subtitulo, unidade, melhor = 'maior', linhas,
     grafico.append(desenho);
   };
   desenhar();
-  new ResizeObserver(desenhar).observe(grafico);
+  aoMudarLargura(grafico, desenhar);
 
   preencherTabela(
     tabela,
     [['Stack'], ['Execução'], [`Mediana (${unidade})`, true], ['Menor', true], ['Maior', true], ['Observação']],
     ordenadas.map((l) => [
-      nome(l.stack),
-      EXECUCAO[l.stack],
+      nomeDe(l.stack),
+      EXECUCAO[l.stack] || '',
       l.vazio ? '—' : `${l.prefixo || ''}${formatar(valor(l.mediana))}`,
       l.vazio || l.minimo == null ? '—' : formatar(valor(l.minimo)),
       l.vazio || l.maximo == null ? '—' : formatar(valor(l.maximo)),
-      l.vazio || l.nota || '',
+      [l.vazio, empata(l) ? 'empate técnico com a primeira' : '', l.nota].filter(Boolean).join('. '),
     ]),
   );
+  return figura;
 }
 
 /** Uma linha de barra a partir das estatísticas do runner. */
@@ -425,92 +1062,334 @@ function deEstatisticas(stack, estatisticas, extras = {}) {
   return { stack, mediana: estatisticas.mediana, minimo: estatisticas.minimo, maximo: estatisticas.maximo, ...extras };
 }
 
+// --- Dispersão ---------------------------------------------------------------
+
+/**
+ * Cada stack é um ponto com o nome ao lado. `log` nos eixos com valores que vão de
+ * dezenas a milhares. `melhor` diz qual canto é o bom, escrito no próprio gráfico.
+ */
+function dispersao(destino, { titulo, subtitulo, pontos, x: eixoX, y: eixoY, melhor, classe = '' }) {
+  const { grafico, tabela } = cartao(destino, { titulo, subtitulo, classe });
+  if (!pontos.length) return vazio(grafico, tabela);
+  const preparar = (eixo, valores) => {
+    if (eixo.log) {
+      const e = escalaLog(Math.min(...valores) * 0.8, Math.max(...valores) * 1.2);
+      return { ...e, ticks: e.ticks };
+    }
+    const minimo = eixo.zero === false ? Math.min(...valores) * 0.85 : 0;
+    const { maximo, ticks } = escala(Math.max(...valores) * 1.08, 4);
+    const base = eixo.zero === false ? escala(minimo, 4).ticks.filter((t) => t <= minimo).pop() || 0 : 0;
+    return { de: base, ate: maximo, ticks: ticks.filter((t) => t >= base), f: (v) => (v - base) / (maximo - base) };
+  };
+  const ex = preparar(eixoX, pontos.map((p) => p.x));
+  const ey = preparar(eixoY, pontos.map((p) => p.y));
+
+  const desenhar = () => {
+    grafico.replaceChildren();
+    const largura = Math.max(grafico.clientWidth, 280);
+    const altura = Math.min(340, Math.max(250, largura * 0.62));
+    const [esquerda, direita, topo, base] = [48, 24, 30, 40];
+    const x = (v) => esquerda + ex.f(v) * (largura - esquerda - direita);
+    const y = (v) => altura - base - ey.f(v) * (altura - topo - base);
+    const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'img', 'aria-label': titulo });
+
+    // O canto bom, levemente marcado.
+    if (melhor) {
+      const cx = melhor.x === 'menor' ? esquerda : largura - direita;
+      const cy = melhor.y === 'menor' ? altura - base : topo;
+      desenho.append(svg('text', { class: 'eixo', x: cx + (melhor.x === 'menor' ? 8 : -8), y: cy + (melhor.y === 'menor' ? -8 : 14), 'text-anchor': melhor.x === 'menor' ? 'start' : 'end', fill: 'var(--accent)', style: 'fill: var(--accent)' }, melhor.texto));
+    }
+    for (const t of ey.ticks) {
+      desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(t), y2: y(t), stroke: 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { class: 'eixo', x: esquerda - 8, y: y(t) + 4, 'text-anchor': 'end' }, (eixoY.formato || compacto)(t)));
+    }
+    for (const t of ex.ticks) {
+      desenho.append(svg('line', { x1: x(t), x2: x(t), y1: topo, y2: altura - base, stroke: 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { class: 'eixo', x: x(t), y: altura - base + 16, 'text-anchor': 'middle' }, (eixoX.formato || compacto)(t)));
+    }
+    desenho.append(svg('text', { class: 'eixo', x: largura - direita, y: altura - 4, 'text-anchor': 'end' }, `${eixoX.nome} →`));
+    desenho.append(svg('text', { class: 'eixo', x: 4, y: topo - 16 }, `↑ ${eixoY.nome}`));
+
+    // Rótulos: à direita do ponto, ou à esquerda, acima ou abaixo, onde não colidirem.
+    const ocupados = [];
+    const colide = (r) => ocupados.some((o) => r.x < o.x + o.w && r.x + r.w > o.x && r.y < o.y + o.h && r.y + r.h > o.y);
+    const ordenados = [...pontos].sort((a, b) => y(a.y) - y(b.y));
+    for (const p of ordenados) ocupados.push({ x: x(p.x) - 7, y: y(p.y) - 7, w: 14, h: 14 });
+    for (const p of ordenados) {
+      const px = x(p.x);
+      const py = y(p.y);
+      const texto = nome(p.stack);
+      const w = texto.length * 7 + 4;
+      const opcoes = [[px + 10, py - 7, 'start'], [px - 10 - w, py - 7, 'start'], [px - w / 2, py - 24, 'start'], [px - w / 2, py + 10, 'start']];
+      let escolha = opcoes.find(([lx, ly]) => !colide({ x: lx, y: ly, w, h: 14 }) && lx > 0 && lx + w < largura) || opcoes[0];
+      ocupados.push({ x: escolha[0], y: escolha[1], w, h: 14 });
+      const grupo = svg('g', { tabindex: 0, role: 'img', 'aria-label': `${texto}: ${eixoX.nome} ${(eixoX.formato || compacto)(p.x)}, ${eixoY.nome} ${(eixoY.formato || compacto)(p.y)}` });
+      grupo.append(svg('circle', { cx: px, cy: py, r: 14, fill: 'transparent' }));
+      grupo.append(svg('circle', { cx: px, cy: py, r: 6.5, fill: cor(p.stack), stroke: 'var(--surface-1)', 'stroke-width': 2 }));
+      grupo.append(svg('text', { class: 'nome', x: escolha[0], y: escolha[1] + 11 }, texto));
+      const dica = () =>
+        mostrarDica(grafico, px, py, (d) => {
+          d.append(el('div', { class: 'linha' }, selo(p.stack, 'mini'), el('span', { texto })));
+          d.append(el('div', { texto: `${eixoX.nome}: ${(eixoX.dica || eixoX.formato || formatar)(p.x)}` }));
+          d.append(el('div', { texto: `${eixoY.nome}: ${(eixoY.dica || eixoY.formato || formatar)(p.y)}` }));
+          if (p.nota) d.append(el('div', { class: 'secundario', texto: p.nota }));
+        });
+      grupo.addEventListener('pointerenter', dica);
+      grupo.addEventListener('focus', dica);
+      grupo.addEventListener('pointerleave', () => esconderDica(grafico));
+      grupo.addEventListener('blur', () => esconderDica(grafico));
+      desenho.append(grupo);
+    }
+    grafico.append(desenho);
+  };
+  desenhar();
+  aoMudarLargura(grafico, desenhar);
+  preencherTabela(tabela, [['Stack'], [eixoX.nome, true], [eixoY.nome, true]], pontos.map((p) => [nome(p.stack), (eixoX.dica || eixoX.formato || formatar)(p.x), (eixoY.dica || eixoY.formato || formatar)(p.y)]));
+}
+
+// --- Linhas com uma stack em destaque ------------------------------------------
+
+/** Escolha da stack em destaque, compartilhada pelos gráficos de linha. */
+function chipsDeDestaque(legenda, stacks, aoEscolher) {
+  const caixa = el('div', { class: 'chips', role: 'group', 'aria-label': 'Stack em destaque' });
+  for (const s of stacks) {
+    caixa.append(el('button', { type: 'button', class: 'chip', style: `--cor: ${cor(s)}`, 'aria-pressed': String(s === estado.destaque), onclick: () => aoEscolher(s) }, el('i'), document.createTextNode(nome(s))));
+  }
+  legenda.replaceWith(caixa);
+}
+
+function destacar(stack) {
+  estado.destaque = stack;
+  desenharCompetidores();
+  desenharCurva();
+  desenharTaxaComum();
+}
+
 // --- Seções ----------------------------------------------------------------
 
-function capacidade(cenario, destino, { titulo, subtitulo }) {
+function capacidadeDe(cenario) {
   const medidas = DADOS.capacidade[cenario] || {};
-  const linhas = Object.keys(medidas).length
-    ? stacksDoGrupo().map((stack) => {
-        const m = medidas[stack];
-        if (!m) return { stack, vazio: 'não medida' };
-        if (m.consistente === false) return { stack, vazio: 'desclassificada', nota: 'Os saldos não bateram depois das rodadas.' };
-        const notas = [];
-        if (m.gerador) notas.push('O gerador de carga chegou ao limite antes da API: a capacidade real é maior.');
-        if (m.banco) notas.push('O banco passou de 80% de CPU: este número não entra na comparação.');
-        return deEstatisticas(stack, m, { prefixo: m.gerador ? '≥ ' : '', nota: notas.join(' ') });
-      })
-    : [];
-  barras(destino, { titulo, subtitulo, unidade: CENARIOS[cenario].unidade, linhas });
+  if (!Object.keys(medidas).length) return [];
+  return stacksDoGrupo().map((stack) => {
+    const m = medidas[stack];
+    if (!m) return { stack, vazio: 'não medida' };
+    if (m.consistente === false) return { stack, vazio: 'desclassificada', nota: 'Os saldos não bateram depois das rodadas.' };
+    const notas = [];
+    if (m.gerador) notas.push('O gerador de carga chegou ao limite antes da API: a capacidade real é maior.');
+    if (m.banco) notas.push('O banco passou de 80% de CPU: este número não entra na comparação.');
+    return deEstatisticas(stack, m, { prefixo: m.gerador ? '≥ ' : '', nota: notas.join(' ') });
+  });
+}
+
+function medidaComum(cenario, stack, campo) {
+  const grupo = DADOS.taxa_comum[cenario]?.[grupoDaTaxaComum(cenario)];
+  const m = grupo?.stacks[stack];
+  if (!m || m.consistente === false) return null;
+  return campo ? m[campo] : m;
+}
+
+function desenharNumeros() {
+  const cenarios = new Set([...Object.keys(DADOS.capacidade), ...Object.keys(DADOS.taxa_comum)]);
+  if (Object.keys(DADOS.saturacao).length) cenarios.add('S8');
+  if (Object.keys(DADOS.partida).length) cenarios.add('S7');
+  const itens = [
+    [DADOS.stacks.length, 'linguagens na arena'],
+    [cenarios.size || 8, 'cenários de carga'],
+    [3, 'repetições de cada medida'],
+    ['0', 'ORMs e caches'],
+  ];
+  document.getElementById('numeros').replaceChildren(...itens.map(([n, t]) => el('div', {}, el('strong', { texto: String(n) }), el('span', { texto: t }))));
+}
+
+/** Quando, onde e com que critério: o que alguém precisa para saber se o número ainda vale. */
+function desenharFicha() {
+  const maquina = DADOS.meta.maquina || {};
+  const detalhes = [maquina.cpus_logicas && `${maquina.cpus_logicas} threads`, maquina.memoria_bytes && `${numero.format(maquina.memoria_bytes / 2 ** 30)} GB de RAM`].filter(Boolean).join(' · ');
+  const sistema = [maquina.sistema, maquina.kernel && `kernel ${maquina.kernel}`, maquina.docker && `Docker ${maquina.docker}`].filter(Boolean).join(' · ');
+  const commit = DADOS.meta.commit && !SIMULADO
+    ? el('a', { href: `https://github.com/IgorZanette/Stack-Arena/tree/${DADOS.meta.commit}`, texto: `commit ${String(DADOS.meta.commit).slice(0, 7)}` })
+    : document.createTextNode(SIMULADO ? 'prévia, sem commit medido' : '—');
+  const linhas = [
+    ['Quando', FIM ? periodo(INICIO, FIM) : 'ainda não medida', SIMULADO ? 'datas da prévia, simuladas' : textoDaIdade(IDADE)],
+    ['Máquina', nomeDaCpu() || '—', detalhes],
+    ['Sistema', sistema || 'Linux'],
+    ['Cada API', '2 vCPUs, 1 GB de RAM e 20 conexões com o banco'],
+    ['Banco', 'PostgreSQL 18, em núcleos próprios'],
+    ['Carga', 'k6 em modelo aberto: a taxa não espera a API'],
+    ['Critério', 'p99 abaixo de 100 ms e menos de 0,1% de erros'],
+    ['Repetição', '3 vezes cada medida, em ordem alternada'],
+    ['Código', commit],
+  ];
+  const lista = el('dl');
+  for (const [rotulo, principal, detalhe] of linhas) {
+    lista.append(el('dt', { texto: rotulo }), el('dd', {}, typeof principal === 'string' ? document.createTextNode(principal) : principal, detalhe ? el('small', { texto: detalhe }) : null));
+  }
+  document.getElementById('ficha').replaceChildren(
+    el('div', { class: 'ficha-topo' }, el('strong', { texto: 'Ficha da medição' }), el('span', { texto: SIMULADO ? 'prévia' : FIM ? mesDaMedicao(FIM) : '' })),
+    lista,
+  );
+  const pilula = document.getElementById('data-medicao');
+  if (!FIM) return;
+  pilula.hidden = false;
+  pilula.textContent = SIMULADO ? `Prévia · ${mesDaMedicao(FIM)}` : `Medição de ${mesDaMedicao(FIM)}${ANTIGA ? ` · ${textoDaIdade(IDADE)}` : ''}`;
+  pilula.classList.toggle('antiga', ANTIGA);
+  pilula.classList.toggle('simulada', Boolean(SIMULADO));
+}
+
+function desenharDestaques() {
+  const destino = document.getElementById('destaques');
+  destino.replaceChildren();
+  const stacks = stacksDoGrupo();
+  const cartaoDestaque = (rotulo, lista, { melhor, unidade, formato = formatar, comparar }) => {
+    const validas = lista.filter(([, v]) => v != null && v > 0);
+    if (validas.length < 2) return;
+    validas.sort((a, b) => (melhor === 'maior' ? b[1] - a[1] : a[1] - b[1]));
+    const [primeira, valor] = validas[0];
+    const [ultima, valorUltima] = validas[validas.length - 1];
+    destino.append(
+      el(
+        'div',
+        { class: 'destaque', style: `--cor: ${cor(primeira)}` },
+        el('div', { class: 'rotulo', texto: rotulo }),
+        el('div', { class: 'quem' }, selo(primeira, 'grande'), el('strong', { texto: nome(primeira) })),
+        el('div', { class: 'valor' }, document.createTextNode(formato(valor)), el('small', { texto: unidade })),
+        el('div', { class: 'comparacao', texto: comparar(valor, ultima, valorUltima) }),
+      ),
+    );
+  };
+  const vezes = (a, b) => `${decimal.format(Math.max(a, b) / Math.min(a, b))}×`;
+  const s5 = DADOS.capacidade.S5 || {};
+  cartaoDestaque('Maior capacidade no mix', stacks.map((s) => [s, s5[s]?.consistente === false ? null : s5[s]?.mediana]), {
+    melhor: 'maior', unidade: 'req/s', comparar: (v, u, vu) => `${vezes(v, vu)} a capacidade de ${nome(u)}, a última colocada`,
+  });
+  cartaoDestaque('Menos CPU por requisição', stacks.map((s) => [s, medidaComum('S5', s, 'cpu_us_por_requisicao')?.mediana]), {
+    melhor: 'menor', unidade: 'µs', comparar: (v, u, vu) => `${nome(u)} gasta ${vezes(v, vu)} mais CPU para o mesmo trabalho`,
+  });
+  cartaoDestaque('Menos memória sob carga', stacks.map((s) => [s, (medidaComum('S5', s, 'memoria_maxima_bytes')?.mediana || 0) / MIB]), {
+    melhor: 'menor', unidade: 'MiB', comparar: (v, u, vu) => `${nome(u)} chega a ${numero.format(vu)} MiB na mesma carga`,
+  });
+  cartaoDestaque('Partida mais rápida', stacks.map((s) => [s, DADOS.partida[s]?.tempo_ate_1a_resposta_ms?.mediana]), {
+    melhor: 'menor', unidade: 'ms', comparar: (v, u, vu) => `${vezes(v, vu)} mais rápida que ${nome(u)}, a mais lenta`,
+  });
+}
+
+function desenharCompetidores() {
+  const destino = document.getElementById('competidores');
+  const s5 = DADOS.capacidade.S5 || {};
+  const stacks = stacksDoGrupo();
+  const valor = (s) => (s5[s] && s5[s].consistente !== false ? s5[s].mediana : null);
+  const ordem = [...stacks].sort((a, b) => (valor(b) ?? -1) - (valor(a) ?? -1));
+  const maior = Math.max(...ordem.map((s) => valor(s) || 0), 1);
+  destino.replaceChildren(
+    ...ordem.map((s, i) => {
+      const info = DADOS.info?.[s] || {};
+      const v = valor(s);
+      return el(
+        'button',
+        { type: 'button', class: 'competidor', style: `--cor: ${cor(s)}`, 'aria-pressed': String(s === estado.destaque), onclick: () => destacar(s), 'aria-label': `${nome(s)}: destacar nos gráficos` },
+        el('div', { class: 'linha1' }, selo(s, 'grande'), v ? el('span', { class: 'posicao', texto: `#${i + 1}` }) : null),
+        el('h3', { texto: nome(s) }),
+        el('div', { class: 'versao', texto: info.versao || '' }),
+        el('div', { class: 'tags' }, el('span', { class: 'tag', texto: info.bibliotecas || '' }), el('span', { class: 'tag', texto: info.execucao || '' }), el('span', { class: 'tag', texto: info.modelo || '' })),
+        el(
+          'div',
+          { class: 'metrica' },
+          el('strong', { texto: v ? `${numero.format(v)}` : '—' }),
+          el('span', { texto: 'req/s no mix realista' }),
+          el('div', { class: 'barrinha' }, el('i', { style: `width: ${((v || 0) / maior) * 100}%` })),
+        ),
+      );
+    }),
+  );
+}
+
+/** Tabela de todos os testes. A cor é a distância até a melhor da coluna. */
+function desenharPlacar() {
+  const tabela = document.getElementById('tabela-placar');
+  const stacks = stacksDoGrupo();
+  const cap = (c) => (s) => (DADOS.capacidade[c]?.[s]?.consistente === false ? null : DADOS.capacidade[c]?.[s]?.mediana);
+  const colunas = [
+    { nome: 'Mix realista', sub: 'S5 · req/s', melhor: 'maior', valor: cap('S5'), formato: compacto },
+    { nome: 'Leitura', sub: 'S2 · req/s', melhor: 'maior', valor: cap('S2'), formato: compacto },
+    { nome: 'Escrita disputada', sub: 'S3 · req/s', melhor: 'maior', valor: cap('S3'), formato: compacto },
+    { nome: 'Login bcrypt', sub: 'S4 · logins/s', melhor: 'maior', valor: cap('S4'), formato: formatar },
+    { nome: 'Streaming de IA', sub: 'S6 · conversas', melhor: 'maior', valor: cap('S6'), formato: compacto },
+    { nome: 'p99 na mesma carga', sub: 'S5 · ms', melhor: 'menor', valor: (s) => medidaComum('S5', s, 'p99_ms')?.mediana, formato: formatar },
+    { nome: 'CPU por requisição', sub: 'S5 · µs', melhor: 'menor', valor: (s) => medidaComum('S5', s, 'cpu_us_por_requisicao')?.mediana, formato: formatar },
+    { nome: 'Memória sob carga', sub: 'S5 · MiB', melhor: 'menor', valor: (s) => (medidaComum('S5', s, 'memoria_maxima_bytes')?.mediana ?? null) / MIB || null, formato: numero.format },
+    { nome: 'Sobrecarga', sub: 'S8 · % entregue', melhor: 'maior', valor: (s) => fracaoNaSobrecarga(s)?.mediana * 100 || null, formato: (v) => `${numero.format(v)}%` },
+    { nome: 'Partida', sub: 'S7 · ms', melhor: 'menor', valor: (s) => DADOS.partida[s]?.tempo_ate_1a_resposta_ms?.mediana, formato: numero.format },
+  ].filter((c) => stacks.some((s) => c.valor(s) != null));
+  const ordem = [...stacks].sort((a, b) => (cap('S5')(b) ?? -1) - (cap('S5')(a) ?? -1));
+  const melhores = colunas.map((c) => {
+    const valores = stacks.map(c.valor).filter((v) => v != null && v > 0);
+    return c.melhor === 'maior' ? Math.max(...valores) : Math.min(...valores);
+  });
+  tabela.replaceChildren(
+    el('thead', {}, el('tr', {}, el('th', { texto: 'Stack' }), ...colunas.map((c) => el('th', { scope: 'col' }, document.createTextNode(c.nome), el('small', { texto: `${c.sub} ${c.melhor === 'maior' ? '↑' : '↓'}` }))))),
+    el(
+      'tbody',
+      {},
+      ...ordem.map((s, i) =>
+        el(
+          'tr',
+          { onclick: () => destacar(s), title: `Destacar ${nome(s)} nos gráficos` },
+          el('td', { class: 'quem' }, el('div', {}, el('span', { class: 'pos', texto: cap('S5')(s) ? String(i + 1) : '' }), selo(s), document.createTextNode(nome(s)))),
+          ...colunas.map((c, j) => {
+            const v = c.valor(s);
+            if (v == null || !(v > 0)) return el('td', { class: 'celula' }, el('span', { class: 'sem', texto: '—' }));
+            const nota = c.melhor === 'maior' ? v / melhores[j] : melhores[j] / v;
+            const classe = [nota > 0.62 ? 'forte' : '', v === melhores[j] ? 'melhor' : ''].join(' ');
+            return el('td', { class: 'celula' }, el('span', { class: classe, style: `--nota: ${nota.toFixed(3)}`, title: `${nome(s)}: ${c.formato(v)} (${numero.format(nota * 100)}% da melhor)`, texto: c.formato(v) }));
+          }),
+        ),
+      ),
+    ),
+  );
 }
 
 function desenharCapacidade() {
-  const principal = document.getElementById('capacidade-s5');
+  const principal = document.getElementById('capacidade-principal');
   principal.replaceChildren();
-  capacidade('S5', principal, { titulo: 'Requisições por segundo no SLO', subtitulo: 'Maior é melhor.' });
-
-  // Para a mesma carga, o número de máquinas é inverso à capacidade. Só a razão entre
-  // as stacks é publicada: um valor em reais dependeria da nuvem e do tipo de máquina.
-  const s5 = DADOS.capacidade.S5 || {};
-  const validas = stacksDoGrupo().filter((s) => s5[s] && s5[s].consistente !== false && !s5[s].banco);
-  const melhor = Math.max(...validas.map((s) => s5[s].mediana));
-  barras(principal, {
-    titulo: 'Custo relativo para a mesma carga',
-    subtitulo: 'Quantas vezes mais máquinas que a stack de maior capacidade no S5, entre as comparadas. Menor é melhor.',
-    unidade: '×',
-    melhor: 'menor',
-    linhas: validas.length
-      ? stacksDoGrupo().map((s) => {
-          if (!validas.includes(s)) return { stack: s, vazio: s5[s] ? 'fora da comparação' : 'não medida' };
-          const m = s5[s];
-          return {
-            stack: s,
-            mediana: melhor / m.mediana,
-            minimo: melhor / m.maximo,
-            maximo: melhor / m.minimo,
-            prefixo: m.gerador ? '≤ ' : '',
-            nota: m.gerador ? 'A capacidade foi o limite do gerador: o custo real é menor.' : '',
-          };
-        })
-      : [],
-  });
+  barras(principal, { titulo: 'Mix realista (S5)', subtitulo: 'Requisições por segundo no SLO, com 75% de extratos e 25% de transações. Maior é melhor.', unidade: 'req/s', linhas: capacidadeDe('S5') });
+  desenharMaquinas(principal);
 
   const outros = document.getElementById('capacidade-outros');
   outros.replaceChildren();
-  capacidade('S2', outros, { titulo: 'Leitura (S2)', subtitulo: 'Extratos por segundo no SLO. Maior é melhor.' });
-  capacidade('S3', outros, { titulo: 'Escrita concorrente (S3)', subtitulo: 'Transações por segundo em 100 contas disputadas, com os saldos conferidos. Maior é melhor.' });
-  capacidade('S4', outros, { titulo: 'Login com bcrypt (S4)', subtitulo: 'Logins por segundo com p99 abaixo de 500 ms. Maior é melhor.' });
-  capacidade('S6', outros, { titulo: 'Streaming de IA (S6)', subtitulo: 'Conversas simultâneas de 1 s terminando em até 1,1 s no p99. Maior é melhor.' });
+  barras(outros, { titulo: 'Leitura (S2)', subtitulo: 'Extratos por segundo.', unidade: 'req/s', linhas: capacidadeDe('S2') });
+  barras(outros, { titulo: 'Escrita disputada (S3)', subtitulo: 'Transações em 100 contas, com saldos conferidos.', unidade: 'req/s', linhas: capacidadeDe('S3') });
+  barras(outros, { titulo: 'Login com bcrypt (S4)', subtitulo: 'Logins por segundo, p99 até 500 ms.', unidade: 'logins/s', linhas: capacidadeDe('S4') });
+  barras(outros, { titulo: 'Streaming de IA (S6)', subtitulo: 'Conversas de 1 s ao mesmo tempo.', unidade: 'conversas', linhas: capacidadeDe('S6') });
 }
 
-function desenharTaxaComum() {
-  const cenario = estado.taxaComum;
-  const destino = document.getElementById('taxa-comum');
-  destino.replaceChildren();
-  const grupo = DADOS.taxa_comum[cenario]?.[grupoDaTaxaComum(cenario)];
-  const texto = document.getElementById('taxa-comum-texto');
-  if (!grupo) {
-    texto.textContent = 'Este cenário ainda não foi medido para estas stacks.';
-    return;
+/** Quantas APIs de 2 vCPUs seriam precisas para uma carga, pela capacidade no S5. */
+function desenharMaquinas(destino) {
+  const carga = 100000;
+  const { grafico, tabela } = cartao(destino, {
+    titulo: 'Máquinas para 100 mil req/s',
+    subtitulo: 'Conta direta: a carga dividida pela capacidade no S5, em APIs de 2 vCPUs, sem margem e sem contar o banco. Menos é melhor.',
+  });
+  const s5 = DADOS.capacidade.S5 || {};
+  const stacks = stacksDoGrupo().filter((s) => s5[s]?.mediana && s5[s].consistente !== false && !s5[s].banco);
+  if (!stacks.length) return vazio(grafico, tabela);
+  const linhas = stacks.map((s) => ({ stack: s, exatas: carga / s5[s].mediana })).sort((a, b) => a.exatas - b.exatas);
+  const lista = el('div', { class: 'maquinas', role: 'list' });
+  for (const { stack, exatas } of linhas) {
+    const inteiras = Math.ceil(exatas);
+    const icones = el('div', { class: 'icones', 'aria-hidden': 'true' });
+    for (let i = 0; i < inteiras; i++) icones.append(el('i', { class: i === inteiras - 1 && exatas % 1 > 0 && exatas % 1 < 0.5 ? 'parcial' : '' }));
+    lista.append(
+      el(
+        'div',
+        { class: 'linha', role: 'listitem', style: `--cor: ${cor(stack)}`, 'aria-label': `${nome(stack)}: ${inteiras} máquinas` },
+        el('div', { class: 'quem' }, selo(stack, 'mini'), el('span', { texto: nome(stack) })),
+        icones,
+        el('div', { class: 'conta', texto: String(inteiras) }),
+      ),
+    );
   }
-  const origem = cenario === 'S1' ? 'a taxa fixa do S1, em que o gerador tem folga' : '70% da capacidade da mais lenta do grupo';
-  texto.textContent = `Todas recebem ${numero.format(grupo.taxa)} ${CENARIOS[cenario].unidade === 'conversas' ? 'conversas por segundo' : 'requisições por segundo'}, ${origem}. Assim dá para comparar latência, CPU e memória. Mediana de 3 rodadas de 60 s.`;
-
-  const linhas = (campo) =>
-    stacksDoGrupo().map((stack) => {
-      const m = grupo.stacks[stack];
-      if (!m) return { stack, vazio: 'não medida' };
-      if (m.consistente === false) return { stack, vazio: 'desclassificada' };
-      const fora = m.dentro_do_slo < m.rodadas ? `Fora do SLO em ${m.rodadas - m.dentro_do_slo} de ${m.rodadas} rodadas.` : '';
-      return deEstatisticas(stack, m[campo], { nota: fora });
-    });
-
-  const slo = SLO[cenario] || 100;
-  barras(destino, { titulo: 'Latência p99', subtitulo: `Em ms. O SLO é ${numero.format(slo)} ms. Menor é melhor.`, unidade: 'ms', melhor: 'menor', linhas: linhas('p99_ms') });
-  if (cenario === 'S6') {
-    barras(destino, { titulo: 'Tempo até o 1º token, p99', subtitulo: 'Em ms. O LLM falso manda o primeiro em 50 ms. Menor é melhor.', unidade: 'ms', melhor: 'menor', linhas: linhas('primeiro_byte_p99_ms') });
-  }
-  barras(destino, { titulo: 'CPU por requisição', subtitulo: 'Microssegundos de CPU da API por requisição atendida. Menor é melhor.', unidade: 'µs', melhor: 'menor', linhas: linhas('cpu_us_por_requisicao') });
-  barras(destino, { titulo: 'Memória máxima', subtitulo: 'Em MiB, no pico da rodada. O limite é 1.024 MiB. Menor é melhor.', unidade: 'MiB', melhor: 'menor', linhas: linhas('memoria_maxima_bytes'), valor: (v) => v / MIB });
+  grafico.append(lista);
+  preencherTabela(tabela, [['Stack'], ['Capacidade S5 (req/s)', true], ['Máquinas', true], ['Exato', true]], linhas.map((l) => [nome(l.stack), numero.format(s5[l.stack].mediana), String(Math.ceil(l.exatas)), decimal.format(l.exatas)]));
 }
 
 // --- Curva de latência -----------------------------------------------------
@@ -521,58 +1400,57 @@ function desenharCurva() {
   const cenario = estado.curva;
   const curvas = DADOS.curvas[cenario] || {};
   const stacks = stacksDoGrupo().filter((s) => curvas[s]?.length);
-  const { figura, grafico, legenda, tabela } = cartao(
-    `p99 conforme a taxa, ${CENARIOS[cenario].nome.toLowerCase()} (${cenario})`,
-    `Em ms, escala logarítmica. A linha tracejada é o SLO; o ponto onde cada curva a cruza é a capacidade.`,
-  );
-  destino.append(figura);
-  if (!stacks.length) {
-    grafico.append(el('p', { class: 'vazio', texto: 'Ainda não medido.' }));
-    tabela.remove();
-    return;
+  const { figura, grafico, legenda, tabela } = cartao(destino, {
+    titulo: `Como a latência sobe até o limite, ${CENARIOS[cenario].nome.toLowerCase()} (${cenario})`,
+    subtitulo: 'p99 de todas as taxas testadas nas buscas, em escala logarítmica: cada linha da grade é 10 vezes a anterior. Onde a curva cruza o SLO está a capacidade.',
+  });
+  const seletor = el('div', { class: 'segmentos', role: 'group', 'aria-label': 'Cenário da curva' });
+  for (const c of Object.keys(CENARIOS).filter((c) => DADOS.curvas[c])) {
+    seletor.append(el('button', { type: 'button', 'aria-pressed': String(c === cenario), texto: `${c} ${CENARIOS[c].curto}`, onclick: () => { estado.curva = c; desenharCurva(); } }));
   }
+  figura.querySelector('.cartao-topo').after(el('div', { style: 'margin-bottom: 10px' }, seletor));
+  if (!stacks.length) return vazio(grafico, tabela);
   const destaque = stacks.includes(estado.destaque) ? estado.destaque : stacks[0];
-  legenda.append(
-    el('span', {}, el('i', { class: 'chave', style: 'background: var(--series-1)' }), document.createTextNode(nome(destaque))),
-    el('span', {}, el('i', { class: 'chave', style: 'background: var(--deemph)' }), document.createTextNode('outras stacks')),
-  );
+  chipsDeDestaque(legenda, stacks, destacar);
   const slo = SLO[cenario] || 100;
   const pontos = stacks.flatMap((s) => curvas[s]);
-  const yMin = 10 ** Math.floor(Math.log10(Math.max(Math.min(...pontos.map((p) => p[1])), 0.1)));
-  const yMax = 10 ** Math.ceil(Math.log10(Math.max(...pontos.map((p) => p[1]), slo * 1.5)));
+  const ey = escalaLog(Math.min(...pontos.map((p) => p[1])), Math.max(...pontos.map((p) => p[1]), slo * 1.5));
   const { maximo: xMax, ticks: xTicks } = escala(Math.max(...pontos.map((p) => p[0])), 5);
 
   const desenhar = () => {
     grafico.replaceChildren();
     const largura = Math.max(grafico.clientWidth, 300);
-    const [esquerda, direita, topo, base] = [52, 72, 12, 28];
-    const altura = 320;
+    const [esquerda, direita, topo, base] = [48, 84, 30, 26];
+    const altura = 318;
     const x = (v) => esquerda + (v / xMax) * (largura - esquerda - direita);
-    const y = (v) => topo + (1 - (Math.log10(v) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin))) * (altura - topo - base);
+    const y = (v) => topo + (1 - ey.f(v)) * (altura - topo - base);
     const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'img', tabindex: 0, 'aria-label': `Curva de latência; use as setas para percorrer as taxas de ${nome(destaque)}` });
-
-    for (let d = yMin; d <= yMax * 1.001; d *= 10) {
+    // Faixa acima do SLO.
+    desenho.append(svg('rect', { x: esquerda, y: topo, width: largura - esquerda - direita, height: Math.max(0, y(slo) - topo), fill: 'var(--erro)', opacity: 0.06 }));
+    for (const d of ey.ticks) {
       desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(d), y2: y(d), stroke: 'var(--grid)', 'stroke-width': 1 }));
-      desenho.append(svg('text', { x: esquerda - 8, y: y(d) + 4, 'text-anchor': 'end' }, numero.format(d)));
+      desenho.append(svg('text', { class: 'eixo', x: esquerda - 8, y: y(d) + 4, 'text-anchor': 'end' }, d >= 1000 ? `${d / 1000} s` : numero.format(d)));
     }
-    for (const t of xTicks) desenho.append(svg('text', { x: x(t), y: altura - 8, 'text-anchor': 'middle' }, compacto(t)));
+    for (const t of xTicks) desenho.append(svg('text', { class: 'eixo', x: x(t), y: altura - 6, 'text-anchor': 'middle' }, compacto(t)));
     desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: altura - base, y2: altura - base, stroke: 'var(--axis)', 'stroke-width': 1 }));
+    desenho.append(svg('text', { class: 'eixo', x: 4, y: topo - 16 }, '↑ p99'));
 
     const caminho = (serie) => serie.map(([a, b], i) => `${i ? 'L' : 'M'}${x(a)},${y(b)}`).join('');
     for (const s of stacks.filter((s) => s !== destaque)) {
-      desenho.append(svg('path', { d: caminho(curvas[s]), fill: 'none', stroke: 'var(--deemph)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      desenho.append(svg('path', { d: caminho(curvas[s]), fill: 'none', stroke: 'var(--deemph)', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      const [ux, uy] = curvas[s][curvas[s].length - 1];
+      desenho.append(svg('text', { class: 'eixo', x: x(ux) + 6, y: y(uy) + 4 }, nome(s)));
     }
-    // A referência fica sobre as outras e sob a série em destaque.
-    desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(slo), y2: y(slo), stroke: 'var(--text-secondary)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
-    desenho.append(svg('text', { x: largura - direita + 6, y: y(slo) + 4 }, `SLO ${numero.format(slo)} ms`));
+    desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(slo), y2: y(slo), stroke: 'var(--erro)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+    desenho.append(svg('text', { class: 'eixo', x: largura - direita + 6, y: y(slo) + 4, style: 'fill: var(--erro)' }, `SLO ${ms(slo)}`));
     const serie = curvas[destaque];
-    desenho.append(svg('path', { d: caminho(serie), fill: 'none', stroke: 'var(--series-1)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    desenho.append(svg('path', { d: caminho(serie), fill: 'none', stroke: cor(destaque), 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    for (const [a, b] of serie) desenho.append(svg('circle', { cx: x(a), cy: y(b), r: 2.6, fill: cor(destaque) }));
     const [ultimoX, ultimoY] = serie[serie.length - 1];
-    desenho.append(svg('circle', { cx: x(ultimoX), cy: y(ultimoY), r: 4, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2 }));
-    desenho.append(svg('text', { class: 'nome', x: x(ultimoX) + 8, y: y(ultimoY) + 4 }, nome(destaque)));
+    desenho.append(svg('text', { class: 'nome', x: x(ultimoX) + 8, y: y(ultimoY) + 4, style: 'font-weight: 700' }, nome(destaque)));
 
     const cruz = svg('line', { y1: topo, y2: altura - base, stroke: 'var(--axis)', 'stroke-width': 1, visibility: 'hidden' });
-    const marcador = svg('circle', { r: 4, fill: 'var(--series-1)', stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' });
+    const marcador = svg('circle', { r: 5, fill: cor(destaque), stroke: 'var(--surface-1)', 'stroke-width': 2, visibility: 'hidden' });
     desenho.append(cruz, marcador);
     let indice = -1;
     const mostrar = (i) => {
@@ -587,10 +1465,8 @@ function desenharCurva() {
         .filter(([, p]) => Math.abs(p[0] - taxa) <= taxa * 0.1);
       mostrarDica(grafico, x(taxa), y(p99), (d) => {
         d.append(el('div', { class: 'secundario', texto: `${numero.format(taxa)} ${CENARIOS[cenario].unidade === 'conversas' ? 'conversas/s' : 'req/s'}` }));
-        d.append(el('div', { class: 'linha' }, el('i', { class: 'chave', style: 'background: var(--series-1)' }), el('strong', { texto: `${formatar(p99)} ms` }), el('span', { class: 'secundario', texto: nome(destaque) })));
-        for (const [s, p] of vizinhos) {
-          d.append(el('div', { class: 'linha' }, el('i', { class: 'chave', style: 'background: var(--deemph)' }), el('span', { texto: `${formatar(p[1])} ms` }), el('span', { class: 'secundario', texto: `${nome(s)}, a ${numero.format(p[0])}` })));
-        }
+        d.append(el('div', { class: 'linha' }, el('i', { class: 'chave', style: `background: ${cor(destaque)}` }), el('strong', { texto: ms(p99) }), el('span', { class: 'secundario', texto: nome(destaque) })));
+        for (const [s, p] of vizinhos) d.append(linhaDaDica(s, ms(p[1]), `${nome(s)}, a ${numero.format(p[0])}`));
       });
     };
     const esconder = () => {
@@ -616,13 +1492,205 @@ function desenharCurva() {
     grafico.append(desenho);
   };
   desenhar();
-  new ResizeObserver(desenhar).observe(grafico);
+  aoMudarLargura(grafico, desenhar);
 
   preencherTabela(
     tabela,
     [['Stack'], ['Taxa', true], ['p99 (ms)', true], ['No SLO']],
     stacks.flatMap((s) => curvas[s].map(([taxa, p99]) => [nome(s), numero.format(taxa), formatar(p99), p99 < slo ? 'sim' : 'não'])),
   );
+}
+
+// --- Mesma carga -----------------------------------------------------------------
+
+function desenharTaxaComum() {
+  const cenario = estado.cenario;
+  const comuns = Object.keys(CENARIOS).filter((c) => DADOS.taxa_comum[c]);
+  const seletor = document.getElementById('filtro-cenario');
+  seletor.replaceChildren(...comuns.map((c) => el('button', { type: 'button', 'aria-pressed': String(c === cenario), texto: `${c} ${CENARIOS[c].curto}`, onclick: () => { estado.cenario = c; desenharTaxaComum(); } })));
+  const destino = document.getElementById('taxa-comum');
+  const detalhe = document.getElementById('taxa-comum-detalhe');
+  destino.replaceChildren();
+  detalhe.replaceChildren();
+  const grupo = DADOS.taxa_comum[cenario]?.[grupoDaTaxaComum(cenario)];
+  const texto = document.getElementById('taxa-comum-texto');
+  if (!grupo) {
+    texto.textContent = 'Este cenário ainda não foi medido para estas stacks.';
+    return;
+  }
+  const origem = cenario === 'S1' ? 'a taxa fixa do S1, em que o gerador tem folga' : '70% da capacidade da mais lenta do grupo';
+  const unidade = CENARIOS[cenario].unidade === 'conversas' ? 'conversas por segundo' : 'requisições por segundo';
+  texto.textContent = `Todas recebem ${numero.format(grupo.taxa)} ${unidade}, ${origem}. Assim dá para comparar latência, CPU e memória com o mesmo trabalho. Mediana de 3 rodadas de 60 s, cada uma com a API recém-iniciada.`;
+
+  const linhas = (campo) =>
+    stacksDoGrupo().map((stack) => {
+      const m = grupo.stacks[stack];
+      if (!m) return { stack, vazio: 'não medida' };
+      if (m.consistente === false) return { stack, vazio: 'desclassificada' };
+      const fora = m.dentro_do_slo < m.rodadas ? `Fora do SLO em ${m.rodadas - m.dentro_do_slo} de ${m.rodadas} rodadas.` : '';
+      return deEstatisticas(stack, m[campo], { nota: fora });
+    });
+
+  const slo = SLO[cenario] || 100;
+  barras(destino, { titulo: 'Latência p99', subtitulo: `Em ms. O SLO é ${ms(slo)}. Menor é melhor.`, unidade: 'ms', melhor: 'menor', linhas: linhas('p99_ms') });
+  if (cenario === 'S6') {
+    barras(destino, { titulo: 'Tempo até o 1º token, p99', subtitulo: 'Em ms. O LLM falso manda o primeiro em 50 ms.', unidade: 'ms', melhor: 'menor', linhas: linhas('primeiro_byte_p99_ms') });
+  } else {
+    barras(destino, { titulo: 'CPU por requisição', subtitulo: 'Microssegundos de CPU da API por resposta. Menor é melhor.', unidade: 'µs', melhor: 'menor', linhas: linhas('cpu_us_por_requisicao') });
+  }
+  barras(destino, { titulo: 'Memória no pico', subtitulo: 'Em MiB, durante a rodada. O limite é 1.024. Menor é melhor.', unidade: 'MiB', melhor: 'menor', linhas: linhas('memoria_maxima_bytes'), valor: (v) => v / MIB });
+  desenharCauda(detalhe, grupo, cenario);
+  desenharLinhaDoTempo(detalhe, grupo, cenario);
+}
+
+/** Da mediana ao p99,9: quanto a cauda se afasta do caso típico. */
+function desenharCauda(destino, grupo, cenario) {
+  const { grafico, legenda, tabela } = cartao(destino, {
+    titulo: 'A cauda da latência',
+    subtitulo: 'Da resposta típica às mais lentas: 1 em cada 100 e 1 em cada 1.000 demoram mais que os pontos da direita. Escala logarítmica.',
+  });
+  const stacks = stacksDoGrupo().filter((s) => grupo.stacks[s]?.p999_ms?.mediana && grupo.stacks[s].consistente !== false);
+  if (!stacks.length) return vazio(grafico, tabela, 'Esta medição não tem a cauda.');
+  const marcas = [['p50_ms', 'p50, a típica'], ['p99_ms', 'p99'], ['p999_ms', 'p99,9']];
+  legenda.append(
+    el('span', {}, svgIcone('circulo-vazado'), document.createTextNode('p50, a típica')),
+    el('span', {}, svgIcone('circulo'), document.createTextNode('p99')),
+    el('span', {}, svgIcone('losango'), document.createTextNode('p99,9')),
+  );
+  const valor = (s, campo) => grupo.stacks[s][campo]?.mediana;
+  stacks.sort((a, b) => valor(a, 'p999_ms') - valor(b, 'p999_ms'));
+  const todos = stacks.flatMap((s) => marcas.map(([c]) => valor(s, c))).filter((v) => v > 0);
+  const ex = escalaLog(Math.min(...todos), Math.max(...todos));
+
+  const desenhar = () => {
+    grafico.replaceChildren();
+    const largura = Math.max(grafico.clientWidth, 280);
+    const [esquerda, direita, linhaAltura] = [112, 56, 27];
+    const altura = stacks.length * linhaAltura + 22;
+    const x = (v) => esquerda + ex.f(v) * (largura - esquerda - direita);
+    const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'list', 'aria-label': 'Cauda da latência' });
+    for (const t of ex.ticks) {
+      desenho.append(svg('line', { x1: x(t), x2: x(t), y1: 0, y2: altura - 20, stroke: 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { class: 'eixo', x: x(t), y: altura - 4, 'text-anchor': 'middle' }, ms(t)));
+    }
+    stacks.forEach((s, i) => {
+      const meio = i * linhaAltura + linhaAltura / 2;
+      const [p50, p99, p999] = marcas.map(([c]) => valor(s, c));
+      const g = svg('g', { tabindex: 0, role: 'listitem', 'aria-label': `${nome(s)}: p50 ${ms(p50)}, p99 ${ms(p99)}, p99,9 ${ms(p999)}` });
+      g.append(svg('rect', { x: 0, y: meio - linhaAltura / 2, width: largura, height: linhaAltura, fill: 'transparent' }));
+      g.append(svg('rect', { x: 15, y: meio - 8, width: 22, height: 16, rx: 5, fill: cor(s) }));
+      g.append(svg('text', { class: 'selo-svg', x: 26, y: meio + 3, 'text-anchor': 'middle' }, CURTO[s]));
+      g.append(svg('text', { class: 'nome', x: 44, y: meio + 4 }, nome(s)));
+      g.append(svg('line', { x1: x(p50), x2: x(p999), y1: meio, y2: meio, stroke: cor(s), 'stroke-width': 3, 'stroke-linecap': 'round', opacity: 0.55 }));
+      g.append(svg('circle', { cx: x(p50), cy: meio, r: 4.5, fill: 'var(--surface-1)', stroke: cor(s), 'stroke-width': 2 }));
+      g.append(svg('circle', { cx: x(p99), cy: meio, r: 5, fill: cor(s) }));
+      g.append(svg('path', { d: `M${x(p999)},${meio - 6}l6,6l-6,6l-6,-6z`, fill: cor(s), stroke: 'var(--surface-1)', 'stroke-width': 1.5 }));
+      g.append(svg('text', { class: 'valor', x: x(p999) + 10, y: meio + 4 }, ms(p999)));
+      const dica = () => mostrarDica(grafico, x(p99), meio, (d) => {
+        d.append(el('div', { class: 'linha' }, selo(s, 'mini'), el('span', { texto: nome(s) })));
+        d.append(el('div', { texto: `p50 ${ms(p50)} · p99 ${ms(p99)} · p99,9 ${ms(p999)}` }));
+        d.append(el('div', { class: 'secundario', texto: `A mais lenta de todas: ${ms(valor(s, 'maximo_ms') || 0)}` }));
+      });
+      g.addEventListener('pointerenter', dica);
+      g.addEventListener('focus', dica);
+      g.addEventListener('pointerleave', () => esconderDica(grafico));
+      g.addEventListener('blur', () => esconderDica(grafico));
+      desenho.append(g);
+    });
+    grafico.append(desenho);
+  };
+  desenhar();
+  aoMudarLargura(grafico, desenhar);
+  preencherTabela(tabela, [['Stack'], ['p50', true], ['p90', true], ['p99', true], ['p99,9', true], ['Máximo', true]], stacks.map((s) => [nome(s), ...['p50_ms', 'p90_ms', 'p99_ms', 'p999_ms', 'maximo_ms'].map((c) => (valor(s, c) != null ? ms(valor(s, c)) : '—'))]));
+}
+
+function svgIcone(tipo) {
+  const icone = svg('svg', { width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true' });
+  if (tipo === 'circulo-vazado') icone.append(svg('circle', { cx: 7, cy: 7, r: 4.5, fill: 'none', stroke: 'var(--text-secondary)', 'stroke-width': 2 }));
+  if (tipo === 'circulo') icone.append(svg('circle', { cx: 7, cy: 7, r: 5, fill: 'var(--text-secondary)' }));
+  if (tipo === 'losango') icone.append(svg('path', { d: 'M7,1l6,6l-6,6l-6,-6z', fill: 'var(--text-secondary)' }));
+  if (tipo === 'barra') icone.append(svg('rect', { x: 1, y: 3.5, width: 12, height: 7, rx: 2, fill: 'var(--text-secondary)' }));
+  if (tipo === 'barra-clara') icone.append(svg('rect', { x: 1, y: 3, width: 12, height: 8, rx: 2, fill: 'var(--text-secondary)', 'fill-opacity': 0.18, stroke: 'var(--text-secondary)', 'stroke-dasharray': '3 2' }));
+  return icone;
+}
+
+/** p99 a cada 5 s desde que a API subiu: o aquecimento do JIT e as pausas. */
+function desenharLinhaDoTempo(destino, grupo, cenario) {
+  const { grafico, legenda, tabela } = cartao(destino, {
+    titulo: 'Do zero à carga total',
+    subtitulo: 'p99 a cada 5 s desde que a API subiu, na rodada. Nos primeiros segundos, quem tem JIT ainda está compilando; só o último minuto entra nos outros gráficos.',
+  });
+  const stacks = stacksDoGrupo().filter((s) => grupo.stacks[s]?.linha_do_tempo?.length && grupo.stacks[s].consistente !== false);
+  if (!stacks.length) return vazio(grafico, tabela, 'Esta medição não tem a linha do tempo.');
+  const destaque = stacks.includes(estado.destaque) ? estado.destaque : stacks[0];
+  chipsDeDestaque(legenda, stacks, destacar);
+  const series = Object.fromEntries(stacks.map((s) => [s, grupo.stacks[s].linha_do_tempo.filter((p) => p.p99_ms != null)]));
+  const janela = (series[stacks[0]][1]?.inicio_s ?? 5) - (series[stacks[0]][0]?.inicio_s ?? 0) || 5;
+  const fim = Math.max(...stacks.map((s) => series[s][series[s].length - 1].inicio_s + janela));
+  const todos = stacks.flatMap((s) => series[s].map((p) => p.p99_ms));
+  const ey = escalaLog(Math.min(...todos), Math.max(...todos));
+  // Aquecimento: os primeiros 60 s; a medição, o resto.
+  const aquecimento = 60;
+
+  const desenhar = () => {
+    grafico.replaceChildren();
+    const largura = Math.max(grafico.clientWidth, 280);
+    const [esquerda, direita, topo, base] = [44, 70, 18, 26];
+    const altura = 252;
+    const x = (v) => esquerda + (v / fim) * (largura - esquerda - direita);
+    const y = (v) => topo + (1 - ey.f(v)) * (altura - topo - base);
+    const desenho = svg('svg', { viewBox: `0 0 ${largura} ${altura}`, height: altura, role: 'img', 'aria-label': `Linha do tempo do p99 de ${nome(destaque)}` });
+    desenho.append(svg('rect', { x: x(0), y: topo, width: x(aquecimento) - x(0), height: altura - topo - base, fill: 'var(--warning)', opacity: 0.07 }));
+    desenho.append(svg('text', { class: 'eixo', x: x(aquecimento / 2), y: topo - 5, 'text-anchor': 'middle', style: 'fill: var(--warning)' }, largura < 480 ? 'aquecimento' : 'aquecimento, fora da medida'));
+    desenho.append(svg('text', { class: 'eixo', x: x((aquecimento + fim) / 2), y: topo - 5, 'text-anchor': 'middle', style: 'fill: var(--accent)' }, 'medida'));
+    for (const d of ey.ticks) {
+      desenho.append(svg('line', { x1: esquerda, x2: largura - direita, y1: y(d), y2: y(d), stroke: 'var(--grid)', 'stroke-width': 1 }));
+      desenho.append(svg('text', { class: 'eixo', x: esquerda - 8, y: y(d) + 4, 'text-anchor': 'end' }, d >= 1000 ? `${d / 1000} s` : numero.format(d)));
+    }
+    for (let t = 0; t <= fim; t += 30) desenho.append(svg('text', { class: 'eixo', x: x(t), y: altura - 6, 'text-anchor': 'middle' }, `${t} s`));
+    const caminho = (serie) => serie.map((p, i) => `${i ? 'L' : 'M'}${x(p.inicio_s + janela / 2)},${y(p.p99_ms)}`).join('');
+    for (const s of stacks.filter((s) => s !== destaque)) {
+      desenho.append(svg('path', { d: caminho(series[s]), fill: 'none', stroke: 'var(--deemph)', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }));
+    }
+    const serie = series[destaque];
+    desenho.append(svg('path', { d: caminho(serie), fill: 'none', stroke: cor(destaque), 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const ultimo = serie[serie.length - 1];
+    desenho.append(svg('text', { class: 'nome', x: x(ultimo.inicio_s + janela / 2) + 8, y: y(ultimo.p99_ms) + 4, style: 'font-weight: 700' }, nome(destaque)));
+    const cruz = svg('line', { y1: topo, y2: altura - base, stroke: 'var(--axis)', visibility: 'hidden' });
+    desenho.append(cruz);
+    desenho.addEventListener('pointermove', (evento) => {
+      const caixa = desenho.getBoundingClientRect();
+      const px = ((evento.clientX - caixa.left) / caixa.width) * largura;
+      const segundo = Math.max(0, Math.min(fim - 0.01, ((px - esquerda) / (largura - esquerda - direita)) * fim));
+      const indice = Math.floor(segundo / janela);
+      const ponto = serie[Math.min(indice, serie.length - 1)];
+      cruz.setAttribute('x1', x(ponto.inicio_s + janela / 2));
+      cruz.setAttribute('x2', x(ponto.inicio_s + janela / 2));
+      cruz.setAttribute('visibility', 'visible');
+      mostrarDica(grafico, x(ponto.inicio_s + janela / 2), y(ponto.p99_ms), (d) => {
+        d.append(el('div', { class: 'secundario', texto: `de ${ponto.inicio_s} a ${ponto.inicio_s + janela} s · ${numero.format(ponto.vazao)} req/s` }));
+        const linhas = stacks.map((s) => [s, series[s][indice]?.p99_ms]).filter(([, v]) => v != null).sort((a, b) => a[1] - b[1]);
+        for (const [s, v] of linhas) d.append(linhaDaDica(s, ms(v), nome(s)));
+      });
+    });
+    desenho.addEventListener('pointerleave', () => { cruz.setAttribute('visibility', 'hidden'); esconderDica(grafico); });
+    grafico.append(desenho);
+  };
+  desenhar();
+  aoMudarLargura(grafico, desenhar);
+  const primeira = (s) => series[s][0]?.p99_ms;
+  const final = (s) => series[s][series[s].length - 1]?.p99_ms;
+  preencherTabela(tabela, [['Stack'], ['p99 nos primeiros 5 s', true], ['p99 nos últimos 5 s', true]], stacks.map((s) => [nome(s), ms(primeira(s)), ms(final(s))]));
+}
+
+// --- Sobrecarga, partida e código ---------------------------------------------------
+
+function fracaoNaSobrecarga(stack) {
+  const m = DADOS.saturacao[stack];
+  const capacidade = DADOS.capacidade.S5?.[stack]?.mediana;
+  if (!m?.goodput_na_sobrecarga || !capacidade) return null;
+  const g = m.goodput_na_sobrecarga;
+  return { mediana: g.mediana / capacidade, minimo: g.minimo / capacidade, maximo: g.maximo / capacidade };
 }
 
 function desenharSaturacao() {
@@ -632,22 +1700,22 @@ function desenharSaturacao() {
   const stacks = stacksDoGrupo();
   const medidas = Object.keys(dados).length;
   barras(destino, {
-    titulo: 'Vazão útil na sobrecarga',
-    subtitulo: 'Respostas certas por segundo, recebendo 150% da capacidade. Maior é melhor.',
-    unidade: 'req/s',
+    titulo: 'Quanto ainda entrega na sobrecarga',
+    subtitulo: 'Respostas certas por segundo, em % da própria capacidade, recebendo 150% dela. 100% é segurar o limite sem desabar. Maior é melhor.',
+    unidade: '%',
+    valor: (v) => v * 100,
     linhas: medidas
-      ? stacks.map((s) =>
-          dados[s]
-            ? deEstatisticas(s, dados[s].goodput_na_sobrecarga, {
-                nota: dados[s].sobreviveu < dados[s].rodadas ? `A API caiu em ${dados[s].rodadas - dados[s].sobreviveu} de ${dados[s].rodadas} rodadas.` : '',
-              })
-            : { stack: s, vazio: 'não medida' },
-        )
+      ? stacks.map((s) => {
+          const f = fracaoNaSobrecarga(s);
+          if (!f) return { stack: s, vazio: 'não medida' };
+          const m = dados[s];
+          return deEstatisticas(s, f, { nota: m.sobreviveu < m.rodadas ? `A API caiu em ${m.rodadas - m.sobreviveu} de ${m.rodadas} rodadas.` : '' });
+        })
       : [],
   });
   barras(destino, {
-    titulo: 'Tempo para voltar ao SLO',
-    subtitulo: 'Segundos depois de a carga cair para 50%, medidos em janelas de 5 s. Menor é melhor.',
+    titulo: 'Tempo para voltar ao normal',
+    subtitulo: 'Segundos até o p99 voltar ao SLO depois de a carga cair para 50%, em janelas de 5 s. Menor é melhor.',
     unidade: 's',
     melhor: 'menor',
     linhas: medidas
@@ -663,128 +1731,257 @@ function desenharSaturacao() {
 }
 
 function desenharPartida() {
-  const destino = document.getElementById('partida');
+  const destino = document.getElementById('partida-graficos');
   destino.replaceChildren();
   const dados = DADOS.partida;
-  const linhas = (campo) => (Object.keys(dados).length ? stacksDoGrupo().map((s) => deEstatisticas(s, dados[s]?.[campo])) : []);
-  barras(destino, { titulo: 'Tempo até a 1ª resposta', subtitulo: 'Em ms, do início do processo ao primeiro /health, com as 20 conexões abertas. Menor é melhor.', unidade: 'ms', melhor: 'menor', linhas: linhas('tempo_ate_1a_resposta_ms') });
-  barras(destino, { titulo: 'Memória ociosa', subtitulo: 'Em MiB, 10 s depois da partida, sem carga. Menor é melhor.', unidade: 'MiB', melhor: 'menor', linhas: linhas('memoria_ociosa_bytes'), valor: (v) => v / MIB });
+  const stacks = stacksDoGrupo().filter((s) => dados[s]);
+  dispersao(destino, {
+    titulo: 'Partida × memória parada',
+    subtitulo: 'Cada ponto é uma stack. Do início do processo ao primeiro /health com as 20 conexões abertas, e a memória 10 s depois, sem carga. Escalas logarítmicas.',
+    pontos: stacks.map((s) => ({ stack: s, x: dados[s].tempo_ate_1a_resposta_ms.mediana, y: dados[s].memoria_ociosa_bytes.mediana / MIB })),
+    x: { nome: 'até a 1ª resposta', log: true, formato: (v) => ms(v) },
+    y: { nome: 'memória (MiB)', log: true, formato: (v) => numero.format(v), dica: (v) => `${numero.format(v)} MiB` },
+    melhor: { x: 'menor', y: 'menor', texto: 'sobe rápido e gasta pouco ↙' },
+  });
   barras(destino, {
     titulo: 'Tamanho da imagem',
-    subtitulo: 'Em MB, descompactada. Menor é melhor.',
+    subtitulo: 'Em MB, descompactada: o que cada nova máquina baixa antes de subir. Menor é melhor.',
     unidade: 'MB',
     melhor: 'menor',
-    linhas: Object.keys(dados).length ? stacksDoGrupo().map((s) => (dados[s] ? { stack: s, mediana: dados[s].imagem_bytes } : { stack: s, vazio: 'não medida' })) : [],
+    empates: false,
+    linhas: stacks.length ? stacksDoGrupo().map((s) => (dados[s] ? { stack: s, mediana: dados[s].imagem_bytes } : { stack: s, vazio: 'não medida' })) : [],
     valor: (v) => v / 1e6,
   });
 }
 
-function desenharExperimentos() {
-  const experimento = DADOS.experimentos?.['frameworks-node'];
-  const secao = document.getElementById('secao-experimentos');
-  secao.hidden = !experimento;
-  if (!experimento) return;
-  const destino = document.getElementById('experimentos');
+function desenharCodigo() {
+  const destino = document.getElementById('codigo-graficos');
   destino.replaceChildren();
-  const { stacks, nomes } = experimento;
-  const comuns = { nomes, unidade: 'req/s' };
-  const capacidadeDe = (cenario) =>
-    experimento.capacidade[cenario]
-      ? stacks.map((s) => {
-          const m = experimento.capacidade[cenario][s];
-          if (!m) return { stack: s, vazio: 'não medida' };
-          if (m.consistente === false) return { stack: s, vazio: 'desclassificada' };
-          return deEstatisticas(s, m, { prefixo: m.gerador ? '≥ ' : '' });
-        })
-      : [];
+  const codigo = DADOS.codigo || {};
+  const stacks = stacksDoGrupo().filter((s) => codigo[s]);
+  const s5 = DADOS.capacidade.S5 || {};
+  dispersao(destino, {
+    titulo: 'Capacidade × linhas de código',
+    subtitulo: 'Quanto cada stack entrega no mix realista e quanto código a API pediu. Acima e à esquerda: mais desempenho com menos código.',
+    pontos: stacks.filter((s) => s5[s]?.mediana && s5[s].consistente !== false).map((s) => ({ stack: s, x: codigo[s].linhas, y: s5[s].mediana, nota: `${codigo[s].arquivos} arquivos, ${codigo[s].dependencias} dependências diretas` })),
+    x: { nome: 'linhas de código', zero: false, formato: (v) => numero.format(v) },
+    y: { nome: 'req/s no S5', formato: compacto, dica: (v) => `${numero.format(v)} req/s` },
+    melhor: { x: 'menor', y: 'maior', texto: '↖ mais com menos' },
+  });
+  barras(destino, {
+    titulo: 'Linhas e dependências',
+    subtitulo: 'Linhas de código da API; ao lado, quantas dependências diretas de produção ela usa (sem as transitivas).',
+    unidade: 'linhas',
+    melhor: 'menor',
+    empates: false,
+    linhas: stacks.map((s) => ({ stack: s, mediana: codigo[s].linhas, sufixo: `${codigo[s].dependencias} dep.`, nota: `${codigo[s].dependencias} dependências diretas: ${(codigo[s].lista_de_dependencias || []).join(', ')}` })),
+  });
+}
+
+function desenharExperimentos() {
+  const experimentos = DADOS.experimentos || {};
+  const blocos = [
+    ['frameworks', experimentos['frameworks-node'], desenharFrameworks],
+    ['java', experimentos['java-nativo'], desenharJavaNativo],
+    ['banco', experimentos['banco-remoto'], desenharBancoRemoto],
+  ];
+  for (const [id, experimento, desenhar] of blocos) {
+    const bloco = document.getElementById(`experimento-${id}`);
+    bloco.hidden = !experimento;
+    if (!experimento) continue;
+    const destino = document.getElementById(`graficos-${id}`);
+    destino.replaceChildren();
+    desenhar(destino, experimento);
+  }
+  const algum = blocos.some(([, experimento]) => experimento);
+  document.getElementById('secao-experimentos').hidden = !algum;
+  document.getElementById('link-experimentos').hidden = !algum;
+}
+
+/** Capacidade de cada stack do experimento num cenário, no formato das barras. */
+function capacidadeDoExperimento(experimento, cenario, stacks = experimento.stacks) {
+  const medidas = experimento.capacidade[cenario];
+  if (!medidas) return [];
+  return stacks.map((s) => {
+    const m = medidas[s];
+    if (!m) return { stack: s, vazio: 'não medida' };
+    if (m.consistente === false) return { stack: s, vazio: 'desclassificada' };
+    return deEstatisticas(s, m, { prefixo: m.gerador ? '≥ ' : '' });
+  });
+}
+
+function cpuSemBanco(destino, experimento, nomes) {
   const s1 = experimento.taxa_comum.S1?.todas;
   barras(destino, {
-    ...comuns,
-    titulo: 'CPU por requisição, sem banco (S1)',
-    subtitulo: s1 ? `Microssegundos de CPU a ${numero.format(s1.taxa)} req/s: o custo do próprio framework. Menor é melhor.` : 'Menor é melhor.',
+    nomes,
+    titulo: 'CPU por requisição (S1)',
+    subtitulo: s1 ? `Microssegundos de CPU a ${numero.format(s1.taxa)} req/s, sem banco: o custo de cada resposta. Menor é melhor.` : 'Sem banco. Menor é melhor.',
     unidade: 'µs',
     melhor: 'menor',
-    linhas: s1 ? stacks.map((s) => deEstatisticas(s, s1.stacks[s]?.cpu_us_por_requisicao)) : [],
+    linhas: s1 ? experimento.stacks.map((s) => deEstatisticas(s, s1.stacks[s]?.cpu_us_por_requisicao)) : [],
   });
-  barras(destino, { ...comuns, titulo: 'Capacidade na leitura (S2)', subtitulo: 'Extratos por segundo no SLO. Maior é melhor.', linhas: capacidadeDe('S2') });
-  barras(destino, { ...comuns, titulo: 'Capacidade no mix realista (S5)', subtitulo: 'Requisições por segundo no SLO. Maior é melhor.', linhas: capacidadeDe('S5') });
 }
 
-// --- Filtros e página ------------------------------------------------------
-
-function segmentos(id, opcoes, atual, aoEscolher) {
-  const caixa = document.getElementById(id);
-  caixa.replaceChildren();
-  for (const [valor, texto] of opcoes) {
-    caixa.append(
-      el('button', { type: 'button', 'aria-pressed': String(valor === atual), texto, onclick: () => aoEscolher(valor) }),
-    );
-  }
+function desenharFrameworks(destino, experimento) {
+  const { nomes } = experimento;
+  const comuns = { nomes, unidade: 'req/s' };
+  cpuSemBanco(destino, experimento, nomes);
+  barras(destino, { ...comuns, titulo: 'Capacidade na leitura (S2)', subtitulo: 'Extratos por segundo no SLO. Maior é melhor.', linhas: capacidadeDoExperimento(experimento, 'S2') });
+  barras(destino, { ...comuns, titulo: 'Capacidade no mix realista (S5)', subtitulo: 'Requisições por segundo no SLO. Maior é melhor.', linhas: capacidadeDoExperimento(experimento, 'S5') });
 }
+
+function desenharJavaNativo(destino, experimento) {
+  const { stacks, nomes, partida } = experimento;
+  const medida = (campo, s) => partida[s]?.[campo];
+  barras(destino, {
+    nomes,
+    titulo: 'Partida (S7)',
+    subtitulo: 'Do início do processo ao primeiro /health com as 20 conexões abertas. Menor é melhor.',
+    unidade: 'ms',
+    melhor: 'menor',
+    linhas: Object.keys(partida).length ? stacks.map((s) => deEstatisticas(s, medida('tempo_ate_1a_resposta_ms', s))) : [],
+  });
+  barras(destino, {
+    nomes,
+    titulo: 'Memória parada (S7)',
+    subtitulo: 'Em MiB, 10 s depois de subir, sem carga. Menor é melhor.',
+    unidade: 'MiB',
+    melhor: 'menor',
+    valor: (v) => v / MIB,
+    linhas: Object.keys(partida).length
+      ? stacks.map((s) => deEstatisticas(s, medida('memoria_ociosa_bytes', s), { nota: partida[s] ? `Imagem de ${numero.format(partida[s].imagem_bytes / 1e6)} MB.` : '' }))
+      : [],
+  });
+  barras(destino, { nomes, unidade: 'req/s', titulo: 'Capacidade no mix (S5)', subtitulo: 'Requisições por segundo no SLO, no mix realista. Maior é melhor.', linhas: capacidadeDoExperimento(experimento, 'S5') });
+  cpuSemBanco(destino, experimento, nomes);
+}
+
+function desenharBancoRemoto(destino, experimento) {
+  const local = DADOS.capacidade.S5 || {};
+  const remoto = experimento.capacidade.S5 || {};
+  const stacks = experimento.stacks.filter((s) => stacksDoGrupo().includes(s));
+  const validas = (m) => m?.mediana && m.consistente !== false;
+  const comparaveis = stacks.filter((s) => validas(local[s]) && validas(remoto[s]));
+  const rtts = Object.values(experimento.rede || {}).map((r) => r.rtt_ms.mediana).sort((a, b) => a - b);
+  const rtt = rtts.length ? rtts[Math.floor(rtts.length / 2)] : null;
+  const ms2 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+  barras(destino, {
+    nomes: experimento.nomes,
+    titulo: 'Capacidade com o banco a 1 ms (S5)',
+    subtitulo: `Requisições por segundo no SLO no mix realista${rtt ? `, com ${ms2.format(rtt)} ms de ida e volta medidos até o banco` : ''}. Maior é melhor.`,
+    unidade: 'req/s',
+    legenda: [['barra', 'banco a 1 ms'], ['barra-clara', 'banco ao lado (medição principal)']],
+    linhas: capacidadeDoExperimento(experimento, 'S5', stacks).map((linha) => {
+      if (linha.vazio || !validas(local[linha.stack])) return linha;
+      const antes = local[linha.stack].mediana;
+      return { ...linha, fundo: antes, nota: `Com o banco ao lado: ${numero.format(antes)} req/s.` };
+    }),
+  });
+  barras(destino, {
+    nomes: experimento.nomes,
+    titulo: 'Quanto da capacidade sobra',
+    subtitulo: 'A capacidade com o banco a 1 ms, em % da capacidade com o banco ao lado. Quem perde menos depende menos da rede. Maior é melhor.',
+    unidade: '%',
+    empates: false,
+    linhas: comparaveis.map((s) => ({ stack: s, mediana: (remoto[s].mediana / local[s].mediana) * 100, nota: `${numero.format(remoto[s].mediana)} de ${numero.format(local[s].mediana)} req/s.` })),
+  });
+  const conclusao = document.getElementById('conclusao-banco');
+  conclusao.hidden = comparaveis.length < 2;
+  if (comparaveis.length < 2) return;
+  const razao = (medidas) => {
+    const valores = comparaveis.map((s) => medidas[s].mediana);
+    return Math.max(...valores) / Math.min(...valores);
+  };
+  conclusao.textContent = `Com o banco ao lado, a stack de maior capacidade entrega ${decimal.format(razao(local))} vezes a de menor. Com 1 ms de rede até o banco, ${decimal.format(razao(remoto))} vezes.`;
+}
+
+function desenharRegras() {
+  const icones = {
+    maquina: 'M4 5h16v10H4zM8 19h8M12 15v4',
+    contrato: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h6M10 16h6',
+    banco: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+    relogio: 'M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
+    alvo: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+    repetir: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+  };
+  const regras = [
+    ['maquina', 'Mesma máquina, núcleos reservados', 'Um i7-14700KF com cada parte em núcleos próprios: a API em 2, o banco em 2, o gerador de carga em 3. Ninguém disputa CPU com a API medida.'],
+    ['contrato', 'Mesmo contrato', 'Um OpenAPI e os mesmos testes para todas, incluindo concorrência e consistência dos saldos. Quem não passa não entra na arena.'],
+    ['banco', 'Mesmo SQL, sem ORM', 'As mesmas consultas de referência, 20 conexões com o PostgreSQL 18 e bcrypt com custo 10. Sem cache, sem atalho que só funcione com os dados de teste.'],
+    ['relogio', 'Carga como no mundo real', 'O k6 dispara as requisições no ritmo do relógio, como clientes de verdade: uma API lenta não freia o gerador, e a fila aparece na latência.'],
+    ['alvo', 'Um critério para todas', 'A capacidade é a maior taxa com p99 abaixo de 100 ms e menos de 0,1% de erros. O k6 e o banco são vigiados: se um deles saturar, a medida não vale.'],
+    ['repetir', 'Repetido e alternado', 'Cada medida 3 vezes, com o banco restaurado e a API nova, e a ordem das stacks alternada. Os dados brutos de cada rodada ficam públicos.'],
+  ];
+  document.getElementById('lista-regras').replaceChildren(
+    ...regras.map(([icone, titulo, texto]) => {
+      const desenho = svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+      desenho.append(svg('path', { d: icones[icone] }));
+      return el('div', { class: 'regra' }, el('div', { class: 'icone' }, desenho), el('h3', { texto: titulo }), el('p', { texto }));
+    }),
+  );
+}
+
+// --- Página ------------------------------------------------------------------
 
 function desenharTudo() {
+  const seletor = document.getElementById('grupo');
   const grupos = [
-    ...Object.keys(DADOS.grupos).map((g) => [
-      g,
-      g === 'todas' ? `Todas (${DADOS.grupos[g].length})` : `${g.replace('entrega-', 'Entrega ')}: ${DADOS.grupos[g].map(nome).join(', ')}`,
-    ]),
-    ...Object.entries(POR_EXECUCAO)
-      .filter(([, membros]) => membros.length > 1)
-      .map(([g, membros]) => [g, `${g === 'jit' ? 'Com JIT' : 'Compiladas'}: ${membros.map(nome).join(', ')}`]),
+    ...Object.keys(DADOS.grupos).map((g) => [g, g === 'todas' ? `Todas as ${DADOS.grupos[g].length} stacks` : `${g.replace('entrega-', 'Entrega ')}: ${DADOS.grupos[g].map(nome).join(', ')}`]),
+    ...Object.entries(POR_EXECUCAO).filter(([, membros]) => membros.length > 1).map(([g, membros]) => [g, `${g === 'jit' ? 'Com JIT' : 'Compiladas'}: ${membros.map(nome).join(', ')}`]),
   ];
-  segmentos('filtro-grupo', grupos, estado.grupo, (g) => { estado.grupo = g; desenharTudo(); });
-  const comuns = Object.keys(CENARIOS).filter((c) => DADOS.taxa_comum[c]);
-  segmentos('filtro-taxa-comum', comuns.map((c) => [c, `${c} ${CENARIOS[c].nome.toLowerCase()}`]), estado.taxaComum, (c) => { estado.taxaComum = c; desenharTudo(); });
-  const curvas = Object.keys(CENARIOS).filter((c) => DADOS.curvas[c]);
-  segmentos('filtro-curva', curvas.map((c) => [c, c]), estado.curva, (c) => { estado.curva = c; desenharTudo(); });
-  const seletor = document.getElementById('destaque');
-  seletor.replaceChildren(...stacksDoGrupo().map((s) => el('option', { value: s, texto: nome(s) })));
+  seletor.replaceChildren(...grupos.map(([valor, texto]) => el('option', { value: valor, texto })));
+  seletor.value = estado.grupo;
   if (!stacksDoGrupo().includes(estado.destaque)) estado.destaque = stacksDoGrupo()[0];
-  seletor.value = estado.destaque;
 
+  desenharDestaques();
+  desenharCompetidores();
+  desenharPlacar();
   desenharCapacidade();
-  desenharTaxaComum();
   desenharCurva();
+  desenharTaxaComum();
   desenharSaturacao();
   desenharPartida();
+  desenharCodigo();
   desenharExperimentos();
 }
 
-document.getElementById('destaque').addEventListener('change', (evento) => {
-  estado.destaque = evento.target.value;
-  desenharCurva();
-});
+document.getElementById('grupo').addEventListener('change', (evento) => { estado.grupo = evento.target.value; desenharTudo(); });
 document.getElementById('tema').addEventListener('click', () => {
-  const escuro = document.documentElement.dataset.theme
-    ? document.documentElement.dataset.theme === 'dark'
-    : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.dataset.theme = escuro ? 'light' : 'dark';
+  const raiz = document.documentElement;
+  raiz.dataset.theme = raiz.dataset.theme === 'light' ? 'dark' : 'light';
+  try { localStorage.setItem('stack-arena-tema', raiz.dataset.theme); } catch {}
 });
 
 // ?tema=claro ou ?tema=escuro fixa o tema, por exemplo num link ou num print.
 const temaPedido = { claro: 'light', escuro: 'dark' }[new URLSearchParams(location.search).get('tema')];
-if (temaPedido) document.documentElement.dataset.theme = temaPedido;
+let temaSalvo = null;
+try { temaSalvo = localStorage.getItem('stack-arena-tema'); } catch {}
+document.documentElement.dataset.theme = temaPedido || temaSalvo || 'dark';
 
-const meta = DADOS.meta;
-document.getElementById('meta').textContent = [
-  meta.inicio && `Medição de ${new Date(meta.inicio).toLocaleDateString('pt-BR')}`,
-  meta.commit && `código ${String(meta.commit).slice(0, 7)}`,
-  meta.maquina?.cpu,
+document.getElementById('rodape-meta').textContent = [
+  FIM && `Medição de ${periodo(INICIO, FIM)}${SIMULADO ? ' (simulada)' : ''}`,
+  DADOS.meta.commit && !SIMULADO && `commit ${String(DADOS.meta.commit).slice(0, 7)}`,
+  nomeDaCpu(),
 ].filter(Boolean).join(' · ');
+for (const carimbo of document.querySelectorAll('[data-carimbo]')) carimbo.textContent = CARIMBO;
+
+function aviso(titulo, texto) {
+  const icone = svg('svg', { width: 20, height: 20, viewBox: '0 0 18 18', 'aria-hidden': 'true' });
+  icone.append(svg('path', { d: 'M9 1.5 17 16H1z', fill: 'var(--warning)' }), svg('path', { d: 'M9 6.5v4.5M9 13v.5', stroke: '#0b0b0b', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
+  document.getElementById('aviso').append(el('div', { class: 'aviso', role: 'note' }, icone, el('span', {}, el('strong', { texto: `${titulo} ` }), document.createTextNode(texto))));
+}
 if (SIMULADO) {
-  document.getElementById('aviso').append(
-    el(
-      'div',
-      { class: 'aviso', role: 'note' },
-      (() => {
-        const icone = svg('svg', { width: 18, height: 18, viewBox: '0 0 18 18', 'aria-hidden': 'true' });
-        icone.append(svg('path', { d: 'M9 1.5 17 16H1z', fill: 'var(--warning)' }), svg('path', { d: 'M9 6.5v4.5M9 13v.5', stroke: '#0b0b0b', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
-        return icone;
-      })(),
-      el('span', { texto: 'Dados simulados. Estes números foram inventados para desenvolver o site e não dizem nada sobre as stacks.' }),
-    ),
+  aviso('Prévia com dados simulados.', 'Os números desta página foram inventados para desenhar o site e não dizem nada sobre as stacks. A medição oficial ainda vai rodar.');
+}
+if (ANTIGA) {
+  aviso(
+    `Medição de ${mesDaMedicao(FIM)}, ${textoDaIdade(IDADE)}.`,
+    'Runtimes e bibliotecas ganharam versões novas desde então, e a ordem pode ter mudado. As versões medidas estão no cartão de cada stack, e o repositório mostra se há medição mais recente.',
   );
 }
+desenharNumeros();
+desenharFicha();
+desenharRegras();
 desenharTudo();
 </script>
 </body>

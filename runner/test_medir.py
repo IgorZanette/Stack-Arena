@@ -24,6 +24,8 @@ class AmbienteFalso:
         self.cai_na_sobrecarga = None
         self.cargas = []  # (stack, taxa, duração)
         self.aquecimentos = []
+        self.subidas = 0
+        self.atrasos = []  # (stack, atraso em ms)
 
     def mapa_de_nucleos(self):
         return {
@@ -82,6 +84,11 @@ class AmbienteFalso:
         if stack == self.quebrada:
             raise medir.Falha("não subiu")
         self.no_ar = stack
+        self.subidas += 1
+
+    def atrasar_banco(self, stack, atraso_ms):
+        self.atrasos.append((stack, atraso_ms))
+        return {"atraso_ms": atraso_ms, "rtt_ms": atraso_ms + 0.05}
 
     def derrubar_api(self, stack):
         self.no_ar = None
@@ -262,7 +269,7 @@ class Fluxo(unittest.TestCase):
         self.ambiente.capacidades |= {"node-express": 6_000, "node-hono": 8_000}
         experimentos = {"frameworks": {"base": "node", "variacoes": ["node-express", "node-hono"], "cenarios": ["S1", "S5"]}}
         with mock.patch.object(medir, "EXPERIMENTOS", experimentos):
-            resumos, falhas = medir.medir_experimentos(self.pasta, ["frameworks"], ["S1", "S2", "S5", "S8"])
+            resumos, falhas = medir.medir_experimentos(self.pasta, ["frameworks"], ["S1", "S2", "S5", "S8"], ["go", "node"])
         self.assertEqual(falhas, [])
         self.assertEqual({(r["stack"], r["cenario"]) for r in resumos}, {(s, c) for s in ("node", "node-express", "node-hono") for c in ("S1", "S5")})
         self.assertTrue(all(r["experimento"] == "frameworks" for r in resumos))
@@ -271,6 +278,31 @@ class Fluxo(unittest.TestCase):
         self.assertEqual(taxa["grupos"]["todas"]["stacks"], ["node", "node-express", "node-hono"])
         self.assertEqual(sorted(p.name for p in self.pasta.iterdir()), ["experimentos"])
         medir.mostrar(resumos)
+
+    def test_experimento_de_banco_remoto_atrasa_toda_api_nova(self):
+        experimentos = {"remoto": {"atraso_do_banco_ms": 1, "cenarios": ["S5"]}}
+        with mock.patch.object(medir, "EXPERIMENTOS", experimentos), mock.patch.object(medir, "GRUPOS", {"rapidas": ["go", "node"]}):
+            resumos, falhas = medir.medir_experimentos(self.pasta, ["remoto"], ["S2", "S5"], ["go", "node"])
+        self.assertEqual(falhas, [])
+        # As stacks da medição, só no S5, e cada API nova com o atraso aplicado.
+        self.assertEqual({(r["stack"], r["cenario"]) for r in resumos}, {("go", "S5"), ("node", "S5")})
+        self.assertEqual(len(self.ambiente.atrasos), self.ambiente.subidas)
+        self.assertEqual({a for _, a in self.ambiente.atrasos}, {1})
+        rodada = json.loads(next((self.pasta / "experimentos/remoto/go/S5").glob("rodadas-*/rodada-1.json")).read_text(encoding="utf-8"))
+        self.assertEqual(rodada["rede"], {"atraso_ms": 1, "rtt_ms": 1.05})
+        resumo = next(r for r in resumos if r["stack"] == "go")
+        self.assertEqual((resumo["rede"]["atraso_ms"], resumo["rede"]["rtt_ms"]["mediana"]), (1, 1.05))
+        # Sem as rodadas extras dos grupos: só a taxa comum das stacks do experimento.
+        taxa = json.loads((self.pasta / "experimentos/remoto/taxa-S5.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(taxa["grupos"]), ["todas"])
+
+    def test_fim_da_medicao_fica_no_metadata_sem_mudar_o_resto(self):
+        arquivo = self.pasta / "metadata.json"
+        arquivo.write_text(json.dumps({"inicio": "2025-01-10T22:00:00+00:00", "codigo": {"commit": "abc"}}), encoding="utf-8")
+        medir.marcar_fim(self.pasta)
+        metadata = json.loads(arquivo.read_text(encoding="utf-8"))
+        self.assertEqual((metadata["inicio"], metadata["codigo"]), ("2025-01-10T22:00:00+00:00", {"commit": "abc"}))
+        self.assertGreater(metadata["fim"], metadata["inicio"])
 
     def test_variacoes_ficam_fora_da_medicao_principal(self):
         with mock.patch.object(medir.ambiente, "stacks_disponiveis", lambda: ["go", "node", "node-express", "node-hono"], create=True):

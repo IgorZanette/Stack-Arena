@@ -14,17 +14,28 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "runner"))
 
+from codigo import medir_todas
 from regras import estatisticas
 
 STACKS = ["go", "rust", "node", "bun", "python", "java", "zig"]
 GRUPOS = {"entrega-1": ["go", "rust", "node", "bun"]}
 # Peso relativo inventado de cada stack, só para os gráficos terem forma.
 PESO = {"rust": 1.0, "go": 0.85, "zig": 0.8, "bun": 0.7, "java": 0.6, "node": 0.5, "python": 0.18}
-# Experimento de frameworks: as variações do Node, com pesos também inventados.
-EXPERIMENTO = {"node": 0.5, "node-express": 0.36, "node-hono": 0.47}
-PESO |= EXPERIMENTO
+# Os experimentos, com pesos também inventados: as variações do Node e a Java nativa.
+FRAMEWORKS = {"node": 0.5, "node-express": 0.36, "node-hono": 0.47}
+NATIVO = {"java": 0.6, "java-nativo": 0.5}
+PESO |= FRAMEWORKS | NATIVO
+# Banco remoto: cada transação prende a conexão por algumas idas e voltas de 1 ms, e
+# o pool de 20 põe um teto parecido em todas. O valor do teto também é inventado.
+TETO_DO_BANCO_REMOTO = 4_000
+# S7: partida, memória parada e imagem, inventadas como o resto.
+PARTIDA_MS = {"java": 2400, "java-nativo": 70, "python": 900, "node": 450, "bun": 180}
+MEMORIA_OCIOSA_MIB = {"java": 210, "java-nativo": 48, "python": 95, "node": 110, "bun": 60}
+IMAGEM_MB = {"java": 290, "java-nativo": 143, "python": 160, "node": 230, "bun": 140}
 CAPACIDADE_BASE = {"S2": 40_000, "S3": 9_000, "S4": 60, "S5": 30_000, "S6": 6_000}
 P99_MAXIMO = {"S4": 500, "S6": 1100}
+# Latência extra no começo, com a API recém-iniciada: o JIT ainda compilando.
+AQUECIMENTO_DO_JIT = {"java": 18, "node": 6, "bun": 3, "node-express": 6, "node-hono": 6, "python": 1.5}
 
 
 def variar(valor, quanto=0.04):
@@ -49,6 +60,21 @@ def degraus(capacidade, p99_maximo):
     return medidas
 
 
+def linha_do_tempo(stack, taxa, p99, janela=5, aquecimento=60, duracao=60):
+    """Janelas desde a partida: a rampa de 30 s, o patamar e a medição."""
+    pontos = []
+    for i in range((aquecimento + 1 + duracao) // janela):
+        meio = i * janela + janela / 2
+        vazao = taxa * min(1, 0.05 + 0.95 * meio / (aquecimento / 2))
+        frio = AQUECIMENTO_DO_JIT.get(stack, 0.3) * 2.718 ** (-meio / 12)
+        pausa = 1.8 if stack in ("java", "node", "bun") and random.random() < 0.12 else 1
+        atual = variar(p99 * (1 + frio) * pausa, 0.06)
+        pontos.append(
+            {"inicio_s": i * janela, "vazao": variar(vazao, 0.01), "taxa_de_erros": 0, "p50_ms": atual / 4, "p99_ms": atual}
+        )
+    return pontos
+
+
 def rodadas(stack, cenario, taxa, capacidade):
     uso = taxa / capacidade
     p99_maximo = P99_MAXIMO.get(cenario, 100)
@@ -63,6 +89,9 @@ def rodadas(stack, cenario, taxa, capacidade):
             "p50": variar(p99 / 4),
             "p95": variar(p99 / 1.6),
             "p99": variar(p99),
+            "p90": variar(p99 / 2),
+            "p999": variar(p99 * (1.8 + AQUECIMENTO_DO_JIT.get(stack, 0.3) / 6)),
+            "maximo": variar(p99 * (4 + AQUECIMENTO_DO_JIT.get(stack, 0.3))),
             "memoria": variar(memoria, 0.02),
             "primeiro_byte": variar(55 + 40 * uso) if cenario == "S6" else 0,
         }
@@ -81,6 +110,10 @@ def rodadas(stack, cenario, taxa, capacidade):
         "p50_ms": campo("p50"),
         "p95_ms": campo("p95"),
         "p99_ms": campo("p99"),
+        "p90_ms": campo("p90"),
+        "p999_ms": campo("p999"),
+        "maximo_ms": campo("maximo"),
+        "linha_do_tempo": [] if cenario == "S6" else linha_do_tempo(stack, taxa, p99),
         "perdidas": 0,
         "memoria_maxima_bytes": campo("memoria"),
         "primeiro_byte_p99_ms": campo("primeiro_byte"),
@@ -94,10 +127,13 @@ def main():
         pasta / "metadata.json",
         {
             "simulado": True,
-            "inicio": "2027-01-01T00:00:00+00:00",
+            "inicio": "2027-01-08T22:00:00+00:00",
+            "fim": "2027-01-11T07:30:00+00:00",
             "codigo": {"commit": "simulado", "alteracoes_sem_commit": False},
-            "maquina": {"cpu": "Intel i7-14700KF (simulada)", "sistema": "Linux"},
+            "maquina": {"cpu": "Intel(R) Core(TM) i7-14700KF", "cpus_logicas": 28, "sistema": "Linux"},
             "configuracao": {"grupos": GRUPOS, "slo": {"p99_ms": 100, "taxa_de_erros": 0.001}},
+            # O tamanho do código é o de verdade: não depende da medição.
+            "tamanho_do_codigo": medir_todas(),
         },
     )
 
@@ -163,60 +199,67 @@ def main():
                 "tempo_de_recuperacao_s": recuperacao,
             },
         )
-        gravar(
-            pasta / stack / "S7" / "resumo.json",
-            {
-                "stack": stack,
-                "cenario": "S7",
-                "tipo": "partida",
-                "consistente": True,
-                "partidas": 3,
-                "tempo_ate_1a_resposta_ms": estatisticas(
-                    [variar({"java": 2400, "python": 900, "node": 450, "bun": 180}.get(stack, 90)) for _ in range(3)]
-                ),
-                "memoria_ociosa_bytes": estatisticas(
-                    [
-                        variar({"java": 210, "python": 95, "node": 110, "bun": 60}.get(stack, 9) * 2**20)
-                        for _ in range(3)
-                    ]
-                ),
-                "imagem_bytes": int({"java": 290, "python": 160, "node": 230, "bun": 140}.get(stack, 18) * 10**6),
-            },
-        )
-    simular_experimento(pasta / "experimentos" / "frameworks-node")
+        gravar(pasta / stack / "S7" / "resumo.json", partida(stack))
+
+    experimentos = pasta / "experimentos"
+    simular_experimento(experimentos / "frameworks-node", FRAMEWORKS, ["S1", "S2", "S5"])
+    simular_experimento(experimentos / "java-nativo", NATIVO, ["S1", "S5", "S7"])
+    simular_experimento(experimentos / "banco-remoto", {s: PESO[s] for s in STACKS}, ["S5"], TETO_DO_BANCO_REMOTO)
     print(f"resultados simulados em {pasta.relative_to(RAIZ)}")
 
 
-def simular_experimento(pasta):
-    """S1, S2 e S5, com a taxa comum só das três versões do Node."""
-    stacks = list(EXPERIMENTO)
-    for cenario in ("S1", "S2", "S5"):
+def partida(stack):
+    return {
+        "stack": stack,
+        "cenario": "S7",
+        "tipo": "partida",
+        "consistente": True,
+        "partidas": 3,
+        "tempo_ate_1a_resposta_ms": estatisticas([variar(PARTIDA_MS.get(stack, 90)) for _ in range(3)]),
+        "memoria_ociosa_bytes": estatisticas([variar(MEMORIA_OCIOSA_MIB.get(stack, 9) * 2**20) for _ in range(3)]),
+        "imagem_bytes": int(IMAGEM_MB.get(stack, 18) * 10**6),
+    }
+
+
+def simular_experimento(pasta, pesos, cenarios, teto=None):
+    """Os cenários pedidos, com a taxa comum só das stacks do experimento.
+
+    Com `teto`, o banco está longe: a capacidade de cada uma esbarra nele."""
+    stacks = list(pesos)
+    for cenario in cenarios:
+        if cenario == "S7":
+            for stack in stacks:
+                gravar(pasta / stack / cenario / "resumo.json", partida(stack))
+            continue
         capacidades = {}
         for stack in stacks:
             if cenario == "S1":
-                capacidades[stack] = 80_000 * PESO[stack]
+                capacidades[stack] = 80_000 * pesos[stack]
                 continue
+            base = CAPACIDADE_BASE[cenario] * pesos[stack]
+            if teto:
+                base = 1 / (1 / base + 1 / teto)
             buscas = []
             for numero in (1, 2, 3):
-                capacidade = int(variar(CAPACIDADE_BASE[cenario] * PESO[stack], 0.03))
+                capacidade = int(variar(base, 0.03))
                 gravar(pasta / stack / cenario / f"busca-{numero}.json", {"capacidade": capacidade, "degraus": degraus(capacidade, 100)})
                 buscas.append(capacidade)
             capacidades[stack] = estatisticas(buscas)["mediana"]
         taxa = 10_000 if cenario == "S1" else int(min(capacidades.values()) * 0.7)
         for stack in stacks:
-            gravar(
-                pasta / stack / cenario / "resumo.json",
-                {
-                    "stack": stack,
-                    "cenario": cenario,
-                    "tipo": "taxa_fixa" if cenario == "S1" else "capacidade",
-                    "capacidade": None if cenario == "S1" else estatisticas([variar(capacidades[stack], 0.03) for _ in range(3)]),
-                    "limitada_pelo_gerador": False,
-                    "limitada_pelo_banco": False,
-                    "consistente": True,
-                    "grupos": {"todas": rodadas(stack, cenario, taxa, capacidades[stack])},
-                },
-            )
+            resumo = {
+                "stack": stack,
+                "cenario": cenario,
+                "tipo": "taxa_fixa" if cenario == "S1" else "capacidade",
+                "capacidade": None if cenario == "S1" else estatisticas([variar(capacidades[stack], 0.03) for _ in range(3)]),
+                "limitada_pelo_gerador": False,
+                "limitada_pelo_banco": False,
+                "consistente": True,
+                "grupos": {"todas": rodadas(stack, cenario, taxa, capacidades[stack])},
+            }
+            if teto:
+                resumo["rede"] = {"atraso_ms": 1, "rtt_ms": estatisticas([variar(1.07, 0.01) for _ in range(3)])}
+            gravar(pasta / stack / cenario / "resumo.json", resumo)
 
 
 if __name__ == "__main__":

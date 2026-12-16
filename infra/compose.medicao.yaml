@@ -19,6 +19,7 @@ services:
   api-zig: *medicao
   api-node-express: *medicao
   api-node-hono: *medicao
+  api-java-nativo: *medicao
 
   llm:
     cpuset: ${CPUS_LLM}

@@ -7,12 +7,25 @@ um arquivo só, com os dados embutidos. Os dados brutos continuam em results/.
 """
 
 import argparse
+import base64
 import json
 from pathlib import Path
 from statistics import median
 
 RAIZ = Path(__file__).resolve().parent.parent
 MODELO = Path(__file__).resolve().parent / "modelo.html"
+ANIMACAO = Path(__file__).resolve().parent / "animacao.js"
+FONTES = Path(__file__).resolve().parent / "fontes"
+# IBM Plex Sans (variável) e IBM Plex Mono, livres (OFL), embutidas para o site não
+# depender de serviço externo: família, arquivo e pesos.
+FAMILIAS = [
+    ("IBM Plex Sans", "ibm-plex-sans.woff2", "100 700"),
+    ("IBM Plex Mono", "ibm-plex-mono-400.woff2", "400"),
+    ("IBM Plex Mono", "ibm-plex-mono-500.woff2", "500"),
+    ("IBM Plex Mono", "ibm-plex-mono-600.woff2", "600"),
+    # Só a palavra STACK ARENA.
+    ("Unbounded", "unbounded-800.woff2", "800"),
+]
 
 NOMES = {
     "go": "Go",
@@ -23,9 +36,22 @@ NOMES = {
     "java": "Java",
     "zig": "Zig",
 }
-# Nos experimentos, cada versão leva o nome do que muda nela.
+# O que aparece no cartão de cada stack. As versões estão em docs/equidade.md.
+INFO = {
+    "go": {"versao": "Go 1.27", "bibliotecas": "net/http · pgx", "execucao": "compilada", "modelo": "1 processo, goroutines"},
+    "rust": {"versao": "Rust 1.100", "bibliotecas": "Axum · SQLx", "execucao": "compilada", "modelo": "1 processo, Tokio"},
+    "zig": {"versao": "Zig 0.17", "bibliotecas": "http.zig · pg.zig", "execucao": "compilada", "modelo": "1 processo, threads"},
+    "java": {"versao": "Java 25", "bibliotecas": "Spring Boot · HikariCP", "execucao": "JIT", "modelo": "threads virtuais"},
+    "node": {"versao": "Node.js 26", "bibliotecas": "Fastify · pg", "execucao": "JIT", "modelo": "2 processos"},
+    "bun": {"versao": "Bun 1.4", "bibliotecas": "Hono", "execucao": "JIT", "modelo": "2 processos"},
+    "python": {"versao": "Python 3.15", "bibliotecas": "FastAPI · asyncpg", "execucao": "interpretada", "modelo": "2 processos, asyncio"},
+}
+# Nos experimentos, cada versão leva o nome do que muda nela. O do banco remoto mede
+# as próprias stacks, com outro ambiente, e fica com os nomes delas.
 EXPERIMENTOS = {
     "frameworks-node": {"node": "Fastify", "node-express": "Express", "node-hono": "Hono"},
+    "java-nativo": {"java": "JVM", "java-nativo": "Nativo"},
+    "banco-remoto": NOMES,
 }
 CAPACIDADE = ["S2", "S3", "S4", "S5", "S6"]
 TAXA_COMUM = ["S1", "S2", "S3", "S4", "S5", "S6"]
@@ -63,11 +89,14 @@ def montar(pasta):
         "meta": {
             "simulado": bool(metadata.get("simulado")),
             "inicio": metadata.get("inicio"),
+            "fim": metadata.get("fim"),
             "commit": metadata.get("codigo", {}).get("commit"),
             "maquina": metadata.get("maquina", {}),
         },
         "stacks": stacks,
         "nomes": {s: NOMES[s] for s in stacks},
+        "info": {s: INFO[s] for s in stacks},
+        "codigo": {s: m for s, m in metadata.get("tamanho_do_codigo", {}).items() if s in stacks},
         "grupos": grupos,
         "capacidade": {},
         "taxa_comum": {},
@@ -89,19 +118,26 @@ def montar(pasta):
         if not membros:
             continue
         experimento = {"stacks": membros, "nomes": {s: nomes[s] for s in membros}}
-        experimento.update(capacidade={}, taxa_comum={}, curvas={})
+        experimento["codigo"] = {s: metadata.get("tamanho_do_codigo", {}).get(s) for s in membros}
+        experimento.update(capacidade={}, taxa_comum={}, curvas={}, partida={}, rede={})
         ler_cenarios(base, membros, experimento)
+        for stack in membros:
+            resumo = carregar(base / stack / "S7" / "resumo.json")
+            if resumo:
+                experimento["partida"][stack] = resumo
         dados["experimentos"][nome] = experimento
     return dados
 
 
 def ler_cenarios(pasta, stacks, dados):
-    """Capacidade, taxa comum e curvas, no formato do runner, para dentro de `dados`."""
+    """Capacidade, taxa comum, curvas e, se `dados` tiver "rede", o RTT até o banco."""
     for stack in stacks:
         for cenario in TAXA_COMUM:
             resumo = carregar(pasta / stack / cenario / "resumo.json")
             if not resumo:
                 continue
+            if resumo.get("rede") and "rede" in dados:
+                dados["rede"][stack] = resumo["rede"]
             if cenario in CAPACIDADE and resumo.get("capacidade"):
                 dados["capacidade"].setdefault(cenario, {})[stack] = {
                     **resumo["capacidade"],
@@ -118,6 +154,18 @@ def ler_cenarios(pasta, stacks, dados):
                 }
 
 
+def fontes():
+    """@font-face de cada família, com o arquivo embutido em base64."""
+    regras = []
+    for familia, arquivo, pesos in FAMILIAS:
+        dados = base64.b64encode((FONTES / arquivo).read_bytes()).decode()
+        regras.append(
+            f"@font-face {{ font-family: '{familia}'; font-weight: {pesos}; font-display: swap; "
+            f"src: url(data:font/woff2;base64,{dados}) format('woff2'); }}"
+        )
+    return "\n".join(regras)
+
+
 def main():
     opcoes = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     opcoes.add_argument("pasta", help="pasta de resultados, como results/2027-01-10")
@@ -127,7 +175,12 @@ def main():
     dados = montar(Path(args.pasta))
     # Os nomes vêm dos arquivos; "</" fecharia o <script> antes da hora.
     embutidos = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
-    html = MODELO.read_text(encoding="utf-8").replace("/*DADOS*/null", embutidos)
+    html = (
+        MODELO.read_text(encoding="utf-8")
+        .replace("/*FONTES*/", fontes())
+        .replace("/*ANIMACAO*/", ANIMACAO.read_text(encoding="utf-8"))
+        .replace("/*DADOS*/null", embutidos)
+    )
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
     (saida / "index.html").write_text(html, encoding="utf-8")

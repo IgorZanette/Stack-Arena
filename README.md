@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/img/banner.png" alt="Stack Arena: sete linguagens, uma API de banco. Quem aguenta mais?"></p>
+
 # Stack-Arena
 
 **Português** | [English](README.en.md)
@@ -91,10 +93,10 @@ Esses comandos não medem desempenho. A medição oficial, `make medir`, só rod
 ```
 stack-arena/
 ├─ spec/            # OpenAPI, regras e seed do banco
-├─ impls/           # uma pasta por stack, mais as variações do Node para o experimento
+├─ impls/           # uma pasta por stack, mais as variações dos experimentos
 ├─ contract-tests/  # testes que toda implementação precisa passar
 ├─ load/            # carga do k6
-├─ infra/           # compose, LLM falso, Postgres, Prometheus e Grafana
+├─ infra/           # compose, LLM falso, Postgres, atraso de rede, Prometheus e Grafana
 ├─ runner/          # orquestra a medição e coleta os resultados
 ├─ report/          # gera o site com os gráficos
 └─ docs/            # metodologia, decisões e regras de equidade
@@ -110,7 +112,7 @@ A medição é uma só e roda quando todos os cenários estiverem prontos. Cada 
 - [ ] **Entrega 2, stacks de mercado:** Python e Java
 - [ ] **Entrega 3, limites:** escrita concorrente, CPU, partida e saturação
 - [ ] **Entrega 4, streaming de IA:** conexões longas
-- [ ] **Entrega 5, Zig e experimentos:** Zig e Express × Fastify × Hono no mesmo Node.js, medidos no fim da mesma medição
+- [ ] **Entrega 5, Zig e experimentos:** Zig; Express × Fastify × Hono no mesmo Node.js; Java na JVM × Java nativo; e as sete stacks com o banco a 1 ms de rede. Os experimentos são medidos no fim da mesma medição
 
 As tarefas estão no [plano de ação](PLANO-DE-ACAO.md).
 

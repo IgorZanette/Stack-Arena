@@ -1,7 +1,8 @@
 """Gera docs/img/arquitetura.gif a partir de arquitetura.html.
 
-Abre a página num Chrome ou Edge sem janela, tira um print de cada bloco de quadros,
-recorta e junta tudo num GIF com uma paleta só, para as cores não piscarem.
+Embute as fontes do site na página, abre num Chrome ou Edge sem janela, tira um print
+de cada bloco de quadros, recorta e junta tudo num GIF com uma paleta só, para as cores
+não piscarem.
 
     make arquitetura-gif
 
@@ -11,7 +12,9 @@ Precisa do Pillow, do NumPy e de um Chrome ou Edge. NAVEGADOR=/caminho/do/navega
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -23,8 +26,11 @@ FONTE = AQUI / "arquitetura.html"
 SAIDA = AQUI.parent / "arquitetura.gif"
 LARGURA, ALTURA, FPS, DURACAO = 1200, 720, 10, 15
 POR_PRINT = 6
-# As mesmas de COR, em arquitetura.html.
-CORES_FIXAS = ["#0B0D12", "#12151C", "#E8EAF0", "#9AA3B2", "#C6F432", "#5B8CFF", "#9DB8FF", "#F5B942", "#A78BFA", "#4ADE80"]
+# As de COR, em arquitetura.html, e as das duas stacks que aparecem no ar.
+CORES_FIXAS = [
+    "#0c0b12", "#0f0e16", "#13121b", "#1a1924", "#ecebf2", "#a5a2b6", "#14102a", "#3ee6f0",
+    "#5b8cff", "#9db8ff", "#fbb315", "#b58cff", "#3fbf6f", "#e879b9", "#12a9b9", "#ea6a2a",
+]
 
 CANDIDATOS = [
     os.environ.get("NAVEGADOR"),
@@ -44,7 +50,7 @@ def navegador():
     raise SystemExit("Chrome ou Edge não encontrado. Informe com NAVEGADOR=/caminho")
 
 
-def fotografar(programa, pasta, inicio):
+def fotografar(programa, pagina, pasta, inicio):
     arquivo = pasta / f"bloco-{inicio:04d}.png"
     subprocess.run(
         [
@@ -55,22 +61,34 @@ def fotografar(programa, pasta, inicio):
             "--force-device-scale-factor=1",
             f"--window-size={LARGURA},{ALTURA * POR_PRINT}",
             f"--screenshot={arquivo}",
-            f"{FONTE.as_uri()}?inicio={inicio}&quantos={POR_PRINT}",
+            f"{pagina.as_uri()}?inicio={inicio}&quantos={POR_PRINT}",
         ],
         check=True,
         capture_output=True,
         timeout=120,
     )
-    return arquivo
+    # No Windows, o Edge pode devolver o controle antes de gravar o arquivo.
+    for _ in range(300):
+        if arquivo.exists() and arquivo.stat().st_size:
+            time.sleep(0.2)
+            return arquivo
+        time.sleep(0.1)
+    raise SystemExit(f"o navegador não gravou {arquivo.name}")
 
 
 def main():
+    # Importado aqui: o gerar_marca.py usa este arquivo só pelo navegador().
+    sys.path.insert(0, str(AQUI.parents[2] / "report"))
+    from gerar import fontes
+
     programa = navegador()
     total = FPS * DURACAO
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria)
+        pagina = pasta / "arquitetura.html"
+        pagina.write_text(FONTE.read_text(encoding="utf-8").replace("/*FONTES*/", fontes()), encoding="utf-8")
         with ThreadPoolExecutor(max_workers=4) as tarefas:
-            blocos = list(tarefas.map(lambda i: fotografar(programa, pasta, i), range(0, total, POR_PRINT)))
+            blocos = list(tarefas.map(lambda i: fotografar(programa, pagina, pasta, i), range(0, total, POR_PRINT)))
         quadros = []
         for bloco in blocos:
             imagem = Image.open(bloco).convert("RGB")

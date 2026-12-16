@@ -52,6 +52,8 @@ Estáveis em 15/12/2026. Valem para as entregas em que essas stacks são medidas
 | Java | Temurin 25.0.5 | Spring Boot 4.2.0, HikariCP 7.1.0, pgjdbc 42.7.15, bcrypt 0.10.2 (at.favre) |
 | Zig | 0.17.1 | http.zig e pg.zig, fixados por commit no `build.zig.zon` |
 
+No experimento da Java nativa, as mesmas bibliotecas são compiladas pelo GraalVM CE 25.0.5.1, com JDK 25.0.5, e o `native-maven-plugin` na versão que o Spring Boot fixa.
+
 ## Cliente HTTP do S6
 
 Cada stack usa o cliente mais comum no ecossistema dela. Os limites padrão que ficariam abaixo do número de conversas foram removidos, cada um com o motivo no código.

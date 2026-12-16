@@ -91,6 +91,33 @@ def derrubar_api(stack):
     compose("rm", "--stop", "--force", f"api-{stack}", stack=stack)
 
 
+def atrasar_banco(stack, atraso_ms):
+    """Soma `atraso_ms` a cada ida e volta da API até o PostgreSQL, só nesse caminho.
+
+    O auxiliar de infra/rede entra na rede da API, põe o netem na saída dela para o IP
+    do banco e mede o RTT até ele. Vale até a API ser recriada. Devolve o atraso e o
+    RTT medido, em ms.
+    """
+    api = compose("ps", "-q", f"api-{stack}", stack=stack).strip()
+    banco = compose("ps", "-q", "postgres").strip()
+    ip = executar(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", banco])
+    cpus = ",".join(map(str, sorted(mapa_de_nucleos()["CPUS_OBSERVABILIDADE"])))
+    saida = executar(
+        [
+            "docker", "run", "--rm", f"--network=container:{api}", "--cap-add=NET_ADMIN",
+            f"--cpuset-cpus={cpus}", "stack-arena-rede", ip.strip(), str(atraso_ms),
+        ]
+    )
+    try:
+        rtt = float(saida.split()[-1])
+    except (IndexError, ValueError):
+        raise Falha(f"o auxiliar de rede não mediu o RTT: {saida[-200:]}") from None
+    # Sem o atraso, o RTT na mesma máquina fica perto de 0,05 ms.
+    if rtt < atraso_ms * 0.9:
+        raise Falha(f"o atraso até o banco não foi aplicado: RTT de {rtt:.3f} ms")
+    return {"atraso_ms": atraso_ms, "rtt_ms": rtt}
+
+
 def partida(stack):
     """Milissegundos entre o início do processo da API e a primeira resposta do /health.
 

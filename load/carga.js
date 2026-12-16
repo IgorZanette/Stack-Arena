@@ -9,9 +9,12 @@
 //   BASE         taxa do aquecimento e da recuperação
 //   RECUPERACAO  segundos de recuperação depois da sobrecarga
 //   JANELA       duração de cada janela da recuperação, em segundos
+// e, nas rodadas:
+//   LINHA_DO_TEMPO  janela, em segundos, da linha do tempo desde a partida da API
 //
 // O aquecimento fica no mesmo processo porque abrir centenas de conexões de uma
 // vez perde requisições e distorce o p99. Só as fases medidas entram no resultado.
+import exec from 'k6/execution';
 import http from 'k6/http';
 import { Rate } from 'k6/metrics';
 
@@ -22,6 +25,7 @@ const DURACAO = Number(__ENV.DURACAO);
 const BASE = Number(__ENV.BASE || 0);
 const RECUPERACAO = Number(__ENV.RECUPERACAO || 0);
 const JANELA = Number(__ENV.JANELA || 5);
+const LINHA_DO_TEMPO = Number(__ENV.LINHA_DO_TEMPO || 0);
 
 // Para calibrar o S6, o k6 pode chamar o LLM falso direto, sem API no meio.
 const API = __ENV.API || 'http://api:8080';
@@ -120,6 +124,17 @@ for (const fase of fases) {
   }
 }
 
+// Linha do tempo: cada requisição leva o número da janela em que saiu, contado desde
+// o início do aquecimento, quando a API acabou de subir. Mostra o aquecimento do JIT
+// e as pausas da medição sem custo de tempo: são as mesmas requisições da rodada.
+// O que sai depois do fim da medição fica na janela "fim", fora da linha.
+const JANELAS = LINHA_DO_TEMPO > 0 && CENARIO !== 'S8' ? Math.floor((AQUECIMENTO + 1 + DURACAO) / LINHA_DO_TEMPO) : 0;
+for (let i = 0; i < JANELAS; i++) {
+  for (const metrica of ['http_reqs', 'http_req_failed', 'http_req_duration']) {
+    filtros[`${metrica}{janela:${i}}`] = [sempreVerdadeiro[metrica]];
+  }
+}
+
 export const options = {
   scenarios,
   thresholds: filtros,
@@ -185,7 +200,15 @@ const cenarios = {
   S8: misto,
 };
 
-export default cenarios[CENARIO];
+const operacao = cenarios[CENARIO];
+
+export default function () {
+  if (JANELAS) {
+    const janela = Math.floor(exec.instance.currentTestRunDuration / 1000 / LINHA_DO_TEMPO);
+    exec.vu.metrics.tags.janela = janela < JANELAS ? String(janela) : 'fim';
+  }
+  operacao();
+}
 
 // O resumo vai para a saída padrão, e o runner grava o arquivo.
 export function handleSummary(dados) {

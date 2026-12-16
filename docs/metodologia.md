@@ -27,6 +27,9 @@ Cada stack é um conjunto de linguagem, runtime, framework e driver do banco. O 
 
 - **Capacidade** é a maior taxa, em requisições por segundo, que a stack sustenta dentro do SLO. A do S5 é o resultado principal. No S6, como cada conversa dura 1 s, a capacidade em conversas por segundo é também o número de conversas simultâneas.
 - **CPU por requisição** é o tempo de CPU da API dividido pelas requisições atendidas.
+- **Latência** é publicada em p50, p90, p99, p99,9 e máximo. O SLO usa o p99; os outros mostram a cauda.
+- **Linha do tempo:** nas rodadas, o p99, a vazão e os erros a cada 5 s, desde a partida da API. Mostra o aquecimento do JIT e pausas de GC, que a média de 60 s esconde.
+- **Tamanho do código:** linhas da API sem testes, comentários e linhas em branco, e as dependências diretas de produção. Não é nota de qualidade: mostra quanto código cada stack pede para o mesmo contrato.
 
 ## Condições iguais
 
@@ -68,7 +71,13 @@ Cada medição começa com um aquecimento, que é descartado. Ele dá tempo para
 
 As stacks se alternam a cada repetição, para que o aquecimento da máquina não favoreça nenhuma.
 
-**Experimentos, depois de tudo.** Variações de uma stack em que só uma peça muda, medidas nas mesmas etapas e comparadas só entre si, com a stack de base medida de novo ao lado delas. O primeiro compara Express, Fastify e Hono no mesmo Node, no S1, no S2 e no S5. Os resultados ficam à parte e não entram no gráfico das sete.
+**Experimentos, depois de tudo.** Cada um muda uma coisa só e é medido nas mesmas etapas, com taxa comum própria. Os resultados ficam à parte e não entram no gráfico das sete.
+
+- **Express × Fastify × Hono:** o mesmo Node com três frameworks, no S1, no S2 e no S5.
+- **Java na JVM × Java nativo:** o mesmo código, compilado para um binário com o GraalVM, no S1, no S5 e no S7.
+- **Banco remoto:** as sete stacks no S5, com 1 ms a mais em cada pacote da API para o banco, aplicado com `tc netem` e conferido com `ping` a cada API nova.
+
+Nos dois primeiros, a stack de base é medida de novo ao lado das variações. O do banco remoto é comparado com a medição principal.
 
 ## Quando um número não vale
 
@@ -78,12 +87,14 @@ As stacks se alternam a cada repetição, para que o aquecimento da máquina nã
 
 ## O que é publicado
 
-Mediana, mínimo, máximo e variação de cada medida, junto com os dados brutos. Eles incluem todas as taxas testadas, as rodadas descartadas, o commit, a máquina e as imagens usadas. Diferenças menores que a variação entre repetições não devem ser lidas como vitória.
+Mediana, mínimo, máximo e variação de cada medida, junto com os dados brutos. Eles incluem todas as taxas testadas, as rodadas descartadas, o commit, a máquina, as imagens usadas e as datas de início e fim. Diferenças menores que a variação entre repetições não devem ser lidas como vitória.
+
+O resultado vale para as versões daquele mês. O site mostra a data no topo, numa ficha e em cada gráfico, e avisa quando a medição tem mais de 12 meses.
 
 ## Limitações
 
 ### Ambiente
-- **Uma máquina só.** Não há latência de rede real, e os componentes dividem a memória e o cache L3, mesmo em núcleos separados.
+- **Uma máquina só.** Não há latência de rede real, e os componentes dividem a memória e o cache L3, mesmo em núcleos separados. O experimento do banco remoto acrescenta 1 ms fixo até o banco, sem a variação nem a perda de pacotes de uma rede de verdade.
 - **CPU de desktop.** Os 2 núcleos da API são inteiros e rápidos. Na nuvem, 2 vCPUs costumam ser os dois threads de um núcleo só. Por isso, os números absolutos não valem para um servidor na nuvem, e o custo só é comparado entre as stacks, sem valor em reais.
 - **HTTP/1.1 sem TLS e sem proxy.** Em produção, os dois costumam existir e têm custo.
 
@@ -105,7 +116,7 @@ Mediana, mínimo, máximo e variação de cada medida, junto com os dados brutos
 - **A saturação depende de um timeout.** No S8, o k6 desiste depois de 5 s. Com outro limite, a vazão útil e o tempo de recuperação mudariam.
 
 ### Implementações
-- **Uma por stack.** Outro framework, driver ou ajuste pode mudar o resultado. Os ajustes de cada uma estão no README dela. Só o Node tem a troca de framework medida, no experimento.
+- **Uma por stack.** Outro framework, driver ou ajuste pode mudar o resultado. Os ajustes de cada uma estão no README dela. Só o Node tem a troca de framework medida, e só a Java a troca de compilação, nos experimentos.
 - **Experiência desigual dos autores.** Ninguém domina todas as stacks no mesmo nível. A revisão cruzada reduz esse efeito, e PRs de especialistas entram na medição seguinte.
 - **Resultado com data.** Uma nova versão de runtime ou biblioteca pode mudar a ordem. Se uma versão mudar, todas as stacks do gráfico são medidas de novo.
 

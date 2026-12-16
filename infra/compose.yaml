@@ -98,6 +98,22 @@ services:
     profiles: [zig]
     build: ../impls/zig
 
+  # Experimento JVM × nativo: o mesmo código da api-java, compilado com o GraalVM.
+  api-java-nativo:
+    <<: *api
+    profiles: [java-nativo]
+    build:
+      context: ../impls
+      dockerfile: java-nativo/Dockerfile
+
+  # Experimento banco-remoto: entra na rede da API em teste e atrasa só o caminho até
+  # o PostgreSQL. O runner o chama com docker run a cada API nova; ele aplica o
+  # atraso, mede o RTT e sai.
+  rede:
+    profiles: [rede]
+    image: stack-arena-rede
+    build: rede
+
   # Testes, iguais para todas as stacks.
   contrato:
     profiles: [testes]

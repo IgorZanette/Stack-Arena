@@ -46,6 +46,43 @@ def extrair(metricas, duracao, fase="medicao"):
     }
 
 
+def linha_do_tempo(metricas, janela):
+    """Vazão, erros e latência de cada janela, desde o início do aquecimento."""
+    pontos = []
+    while f"http_reqs{{janela:{len(pontos)}}}" in metricas:
+        indice = len(pontos)
+
+        def valores(nome):
+            return metricas.get(f"{nome}{{janela:{indice}}}", {}).get("values", {})
+
+        latencia = valores("http_req_duration")
+        pontos.append(
+            {
+                "inicio_s": indice * janela,
+                "vazao": valores("http_reqs").get("count", 0) / janela,
+                "taxa_de_erros": valores("http_req_failed").get("rate", 0),
+                "p50_ms": latencia.get("med"),
+                "p99_ms": latencia.get("p(99)"),
+            }
+        )
+    return pontos
+
+
+def resumir_linha_do_tempo(rodadas):
+    """Mediana de cada janela entre as rodadas. Vazia se alguma rodada não tiver a linha."""
+    linhas = [r.get("linha_do_tempo") or [] for r in rodadas]
+    if not linhas or not all(linhas):
+        return []
+    pontos = []
+    for i in range(min(len(linha) for linha in linhas)):
+        ponto = {"inicio_s": linhas[0][i]["inicio_s"]}
+        for campo in ("vazao", "taxa_de_erros", "p50_ms", "p99_ms"):
+            valores = [linha[i][campo] for linha in linhas if linha[i][campo] is not None]
+            ponto[campo] = median(valores) if valores else None
+        pontos.append(ponto)
+    return pontos
+
+
 def fracao_de_falhas(medida):
     """Requisição perdida pelo k6 conta como erro: o cliente ficou sem resposta."""
     falhas = medida["requisicoes"] * medida["taxa_de_erros"] + medida["perdidas"]
@@ -206,6 +243,11 @@ def resumir(rodadas):
         "p50_ms": estatisticas([r["latencia_ms"]["med"] for r in rodadas]),
         "p95_ms": estatisticas([r["latencia_ms"]["p(95)"] for r in rodadas]),
         "p99_ms": estatisticas([r["latencia_ms"]["p(99)"] for r in rodadas]),
+        # A cauda: o k6 guarda p90, p99,9 e o máximo de cada rodada.
+        "p90_ms": estatisticas([r["latencia_ms"].get("p(90)", 0) for r in rodadas]),
+        "p999_ms": estatisticas([r["latencia_ms"].get("p(99.9)", 0) for r in rodadas]),
+        "maximo_ms": estatisticas([r["latencia_ms"].get("max", 0) for r in rodadas]),
+        "linha_do_tempo": resumir_linha_do_tempo(rodadas),
         "perdidas": sum(r["perdidas"] for r in rodadas),
         "memoria_maxima_bytes": estatisticas(
             [r["recursos"].get("memoria_maxima_bytes", {}).get("api", 0) for r in rodadas]

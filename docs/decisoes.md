@@ -145,3 +145,15 @@ No Express, o ETag e o cabeçalho `X-Powered-By` estão desligados. O ETag calcu
 ### O Hono do Node é o mesmo do Bun
 A versão com Hono usa o Hono 5.0.2, a mesma da stack Bun, com o adaptador `@hono/node-server`. Assim, a comparação entre os dois também mostra o efeito do runtime, que é outro experimento planejado.
 
+### Java na JVM × Java nativo
+Mede o que a compilação antecipada troca. O mesmo código e o mesmo `pom.xml` viram um binário com o perfil `native` do Spring Boot e o GraalVM Community. Sem JVM, a partida e a memória parada devem cair muito. Sem JIT, o código não é otimizado com o programa rodando, e a vazão pode cair. Por isso, o S7 de um lado, e o S1 e o S5 do outro. O S2 pouco diria além do S5, e o S8 dobraria o tempo do experimento.
+
+A versão Community só tem o coletor Serial, enquanto a JVM usa o G1. O Oracle GraalVM tem o G1 e a otimização guiada por perfil, mas não tem licença livre. O resultado vale para a versão que qualquer um pode usar. O heap tem o mesmo teto nas duas: 600 MB, ou 60% do 1 GB do container.
+
+### O banco a 1 ms de distância
+Na medição principal, a API fala com o banco pela rede do Docker, na mesma máquina: uma ida e volta leva dezenas de microssegundos. Em produção, o banco fica em outra máquina, e cada ida e volta leva de décimos de milissegundo a pouco mais de 1 ms, conforme a distância. Com o pool de 20, a conexão fica presa enquanto a transação espera a rede, e a capacidade passa a depender também disso.
+
+O atraso entra com `tc netem` na interface de rede da API, só nos pacotes para o IP do Postgres: o k6 continua falando com a API sem atraso. Como só a ida atrasa, a ida e volta fica perto de 1 ms (1,08 ms no teste). Ela é medida com `ping` a cada API nova, e a medição para se ficar abaixo de 0,9 ms. O atraso é fixo, sem a variação nem a perda de pacotes de uma rede de verdade.
+
+Só o S5 é medido: é o mix realista, com leituras e transações. Entram todas as stacks, sem os grupos. A comparação é com a capacidade da medição principal, feita horas antes. Isso contraria a regra dos outros experimentos, mas o efeito esperado é muito maior que a variação entre horas, e medir tudo de novo sem atraso custaria mais 2 h. Por isso, o site compara a fração da capacidade que sobra, não diferenças pequenas em req/s.
+

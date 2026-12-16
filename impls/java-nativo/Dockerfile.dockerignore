@@ -1,0 +1,4 @@
+# O contexto é impls/ inteira; só isto entra na imagem.
+*
+!java/pom.xml
+!java/src

@@ -106,6 +106,10 @@ painel: ## sobe o Grafana em http://localhost:3000
 runner-testar: ## testes das regras da medição
 	@$(PYTHON) -m unittest discover -s runner
 
+.PHONY: codigo
+codigo: ## linhas de código e dependências diretas de cada stack
+	@$(PYTHON) runner/codigo.py
+
 ##@ Site
 
 .PHONY: site
@@ -121,6 +125,10 @@ site-simular: ## gera o site com resultados inventados, para desenvolver sem med
 .PHONY: arquitetura-gif
 arquitetura-gif: ## gera docs/img/arquitetura.gif a partir de docs/img/fonte (precisa de Chrome ou Edge)
 	$(PYTHON) docs/img/fonte/gerar_gif.py
+
+.PHONY: marca
+marca: ## gera a marca, o banner do README e a imagem de compartilhamento em docs/img (precisa de Chrome ou Edge)
+	$(PYTHON) docs/img/fonte/gerar_marca.py
 
 .PHONY: site-ver
 site-ver: ## serve o site gerado em http://localhost:8000
