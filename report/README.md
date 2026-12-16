@@ -5,6 +5,7 @@ Gera uma página estática com os gráficos de uma medição. É um arquivo só,
 | Comando | Para que serve |
 |---|---|
 | `make site PASTA=2027-01-10` | Gera o site a partir de `results/2027-01-10` |
+| `make site` | Gera o site da medição terminada mais recente em `results/` |
 | `make site-simular` | Gera o site com resultados inventados, para desenvolver antes da medição |
 | `make site-ver` | Serve o site em http://localhost:8000 |
 | `make marca` | Gera a marca, o banner do README e a imagem de compartilhamento em `docs/img` |
@@ -12,6 +13,16 @@ Gera uma página estática com os gráficos de uma medição. É um arquivo só,
 Com dados simulados, o site avisa no topo e em cada gráfico. `report/site/` e `report/simulado/` não vão para o Git.
 
 `?tema=claro` ou `?tema=escuro` no endereço fixa o tema, por exemplo para tirar um print. `?animacao=41` para a animação no segundo 41, para conferir um quadro.
+
+## Publicação
+
+O workflow `.github/workflows/site.yml` publica o site no GitHub Pages:
+
+- **Push na `main`** que mexe em `results/` ou `report/`: publica a medição terminada mais recente, a que tem `fim` no `metadata.json`. Sem medição terminada, só confere que o site gera com dados simulados, sem publicar.
+- **Pull request** que mexe em `report/`: só confere, nunca publica.
+- **Manual**, em Actions → Site → Run workflow: publica a pasta informada, ou a mais recente.
+
+Dados simulados nunca vão para o Pages, porque não ficam em `results/`. Para funcionar, o repositório precisa de Settings → Pages → Source em "GitHub Actions".
 
 ## Arquivos
 

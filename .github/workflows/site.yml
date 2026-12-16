@@ -1,0 +1,75 @@
+# Publica o site no GitHub Pages a partir de uma medição em results/.
+#
+# - Push na main que mexe em results/ ou report/: publica a medição terminada mais
+#   recente. Antes da medição oficial, só confere que o site gera com dados simulados.
+# - Pull request que mexe em report/: só confere, nunca publica.
+# - Manual (Actions → Site → Run workflow): publica a pasta informada, ou a mais recente.
+#
+# Dados simulados nunca vão para o Pages: eles não ficam em results/.
+# No GitHub, Settings → Pages → Source precisa estar em "GitHub Actions".
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: [results/**, report/**, .github/workflows/site.yml]
+  pull_request:
+    paths: [report/**, .github/workflows/site.yml]
+  workflow_dispatch:
+    inputs:
+      pasta:
+        description: Pasta em results/, como 2027-01-10. Vazio publica a medição terminada mais recente
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Uma publicação por vez, sem cancelar a que já começou.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    outputs:
+      publicar: ${{ steps.medicao.outputs.publicar }}
+    env:
+      PASTA: ${{ inputs.pasta }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Procurar uma medição terminada
+        id: medicao
+        run: |
+          if [ -n "$PASTA" ] || grep -lsq '"fim"' results/*/metadata.json; then publicar=true; else publicar=false; fi
+          echo "publicar=$publicar" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar o site da medição
+        if: steps.medicao.outputs.publicar == 'true'
+        run: make site PASTA="$PASTA"
+
+      - name: Conferir o site com dados simulados
+        if: steps.medicao.outputs.publicar != 'true'
+        run: make site-simular
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.medicao.outputs.publicar == 'true'
+        with:
+          path: report/site
+
+  publicar:
+    needs: gerar
+    if: needs.gerar.outputs.publicar == 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

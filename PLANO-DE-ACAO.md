@@ -113,6 +113,8 @@ Durante o desenvolvimento, só testes rápidos. A medição de verdade roda no f
 **Marco**
 - [x] Gráficos: latência × vazão, capacidade e p99 com a dispersão, CPU por requisição e custo relativo, com o tipo de execução. Gerador em `report/`, testado com dados simulados (`make site-simular`)
 - [ ] Site no GitHub Pages: publicar `report/site` depois da medição oficial
+  - [x] Workflow `.github/workflows/site.yml`: publica a medição terminada mais recente a cada push em `results/`
+  - [ ] Ativar o Pages no repositório: Settings → Pages → Source em "GitHub Actions" (Igor, dono do repositório)
 
 **Com tudo no ar**
 - [ ] Post: resultado da versão reduzida (Marco)

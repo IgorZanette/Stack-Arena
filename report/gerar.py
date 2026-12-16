@@ -4,6 +4,7 @@ Lê uma pasta no formato do runner (results/<pasta>/) e escreve report/site/inde
 um arquivo só, com os dados embutidos. Os dados brutos continuam em results/.
 
     make site PASTA=2027-01-10
+    make site               # a medição terminada mais recente em results/
 """
 
 import argparse
@@ -73,6 +74,18 @@ def curva(pasta_do_cenario):
             if p99 is not None:
                 por_taxa.setdefault(degrau["taxa"], []).append(p99)
     return [[taxa, median(valores)] for taxa, valores in sorted(por_taxa.items())]
+
+
+def mais_recente():
+    """A medição terminada (com "fim" no metadata.json) que começou por último."""
+    terminadas = []
+    for arquivo in (RAIZ / "results").glob("*/metadata.json"):
+        metadata = carregar(arquivo)
+        if metadata.get("fim") and not metadata.get("simulado"):
+            terminadas.append((metadata["inicio"], arquivo.parent))
+    if not terminadas:
+        raise SystemExit("results/ não tem medição terminada: informe a pasta, como make site PASTA=2027-01-10")
+    return max(terminadas)[1]
 
 
 def montar(pasta):
@@ -168,11 +181,13 @@ def fontes():
 
 def main():
     opcoes = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    opcoes.add_argument("pasta", help="pasta de resultados, como results/2027-01-10")
+    opcoes.add_argument("pasta", nargs="?", help="pasta de resultados, como results/2027-01-10; sem ela, a medição terminada mais recente")
     opcoes.add_argument("--saida", default=str(RAIZ / "report" / "site"))
     args = opcoes.parse_args()
 
-    dados = montar(Path(args.pasta))
+    pasta = Path(args.pasta) if args.pasta else mais_recente()
+    print(f"medição: {pasta}")
+    dados = montar(pasta)
     # Os nomes vêm dos arquivos; "</" fecharia o <script> antes da hora.
     embutidos = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
     html = (
