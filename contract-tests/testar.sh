@@ -9,6 +9,20 @@ STACK="${1:?informe a stack, por exemplo: go}"
 
 compose() { docker compose -f "$RAIZ/infra/compose.yaml" --profile "$STACK" "$@"; }
 
+# No CI, a imagem é montada do zero, e um servidor de dependências pode recusar o
+# download (HTTP 429). Só a montagem se repete; os testes, nunca.
+construir() {
+    local espera
+    if [[ "${CI:-}" == true ]]; then
+        for espera in 30 90; do
+            compose build "api-$STACK" && return
+            echo "A montagem falhou; nova tentativa em $espera s." >&2
+            sleep "$espera"
+        done
+    fi
+    compose build "api-$STACK"
+}
+
 finalizar() {
     local codigo=$?
     [[ $codigo == 0 ]] || compose logs --tail 30 "api-$STACK"
@@ -16,7 +30,7 @@ finalizar() {
     exit "$codigo"
 }
 
-compose build "api-$STACK"
+construir
 # Restaurar derruba as conexões do banco, então vem antes de subir a API.
 bash "$RAIZ/infra/banco.sh" restaurar
 trap finalizar EXIT
