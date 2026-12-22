@@ -1,4 +1,6 @@
-<p align="center"><img src="docs/img/banner-en.png" alt="Stack Arena: seven stacks, one banking API. Same API, same rules, different performance."></p>
+<p align="center"><a href="https://igorzanette.github.io/Stack-Arena/"><img src="docs/img/banner-en.png" alt="Stack Arena: seven stacks, one banking API. Same API, same rules, different performance."></a></p>
+
+<p align="center"><a href="https://igorzanette.github.io/Stack-Arena/"><img src="https://img.shields.io/badge/preview-view_the_site-d4b666?style=for-the-badge&labelColor=1b1712" alt="View the site (preview)"></a></p>
 
 # Stack-Arena
 
@@ -6,7 +8,7 @@
 
 **Same API, same rules, same resources.** An open, reproducible benchmark of Go, Rust, Zig, Java, Node.js, Bun and Python.
 
-> **No results yet.** The APIs and the test bench are ready. What remains is the official measurement, on native Linux.
+> **No results yet.** The APIs and the test bench are ready. What remains is the official measurement, on native Linux. Until then, the [site](https://igorzanette.github.io/Stack-Arena/) (in Portuguese) is a preview with made-up numbers.
 
 ## The question
 

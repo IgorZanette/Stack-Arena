@@ -29,6 +29,7 @@ As sete stacks, os oito cenários, os três experimentos e os testes estão pron
 - [ ] Refazer as rodadas inválidas e conferir CPU do k6, requisições perdidas, consistência e dispersão
 - [ ] `make site PASTA=<nome>` e conferir os textos automáticos com os números reais
 - [ ] Subir `report/VERSAO` para 1.0.0, conferir que a medição substituiu a prévia no GitHub Pages e ver a imagem do link no LinkedIn
+- [ ] Tirar "prévia" do selo e do aviso no topo do `README.md`, do `README.en.md` e do README do perfil
 - [ ] Subir a capa em Settings → Social preview, no GitHub
 - [ ] Escrever a análise de cada cenário
 
