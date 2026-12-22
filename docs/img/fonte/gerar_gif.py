@@ -1,6 +1,6 @@
 """Gera docs/img/arquitetura.gif a partir de arquitetura.html.
 
-Embute as fontes e a logo do site na página, abre num Chrome ou Edge sem janela, tira um print
+Embute as fontes, a logo e as cores das stacks do site na página, abre num Chrome ou Edge sem janela, tira um print
 de cada bloco de quadros, recorta e junta tudo num GIF com uma paleta só, para as cores
 não piscarem.
 
@@ -9,6 +9,7 @@ não piscarem.
 Precisa do Pillow, do NumPy e de um Chrome ou Edge. NAVEGADOR=/caminho/do/navegador escolhe outro.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -26,10 +27,10 @@ FONTE = AQUI / "arquitetura.html"
 SAIDA = AQUI.parent / "arquitetura.gif"
 LARGURA, ALTURA, FPS, DURACAO = 1200, 720, 10, 15
 POR_PRINT = 6
-# As de COR, em arquitetura.html, e as das duas stacks que aparecem no ar.
+# As de COR, em arquitetura.html. As das stacks vêm do site e entram junto.
 CORES_FIXAS = [
     "#090a0c", "#0e0f12", "#15171b", "#1d2025", "#d8d5ce", "#a0a4aa", "#b99a65", "#d3707f",
-    "#d9a441", "#8fa3b8", "#a9b58a", "#b5806a", "#c2a878", "#cf6b7b",
+    "#d9a441", "#8fa3b8", "#a9b58a", "#b5806a",
 ]
 
 CANDIDATOS = [
@@ -80,13 +81,16 @@ def main():
     # Importado aqui: o gerar_marca.py usa este arquivo só pelo navegador().
     sys.path.insert(0, str(AQUI.parents[2] / "report"))
     from gerar import LOGO, fontes, imagem
+    from paleta import cores_das_stacks
 
     programa = navegador()
+    stacks = cores_das_stacks()
     total = FPS * DURACAO
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria)
         pagina = pasta / "arquitetura.html"
         html = FONTE.read_text(encoding="utf-8").replace("/*FONTES*/", fontes()).replace("/*LOGO*/", imagem(LOGO / "logo-3x.webp"))
+        html = html.replace("/*CORES*/{}", json.dumps(stacks))
         pagina.write_text(html, encoding="utf-8")
         with ThreadPoolExecutor(max_workers=4) as tarefas:
             blocos = list(tarefas.map(lambda i: fotografar(programa, pagina, pasta, i), range(0, total, POR_PRINT)))
@@ -104,8 +108,10 @@ def main():
     amostra = Image.new("RGB", (LARGURA, ALTURA * 7))
     for i, quadro in enumerate(quadros[:: max(1, total // 6)][:6]):
         amostra.paste(quadro, (0, i * ALTURA))
-    for i, cor in enumerate(CORES_FIXAS):
-        amostra.paste(cor, (i * 100, ALTURA * 6, i * 100 + 100, ALTURA * 7))
+    fixas = [*CORES_FIXAS, *stacks.values()]
+    bloco = LARGURA // len(fixas)
+    for i, cor in enumerate(fixas):
+        amostra.paste(cor, (i * bloco, ALTURA * 6, (i + 1) * bloco, ALTURA * 7))
     paleta = amostra.quantize(colors=255, method=Image.Quantize.MEDIANCUT)
     indices = [np.array(q.quantize(palette=paleta, dither=Image.Dither.NONE)) for q in quadros]
 
