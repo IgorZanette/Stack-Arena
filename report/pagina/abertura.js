@@ -1,9 +1,12 @@
 // Topo, abertura e a régua com as peças paradas na sua capacidade do S5.
 function montarAbertura() {
-  const { simulado, inicio, commit, maquina } = DADOS.meta;
+  const { versao, simulado, inicio, commit, maquina } = DADOS.meta;
   const data = inicio ? mesEAno(inicio) : 'sem data';
   $('.logo').srcset = DESENHOS.logo.map((src, i) => `${src} ${i + 1}x`).join(', ');
   $('.heroi').src = DESENHOS.heroi;
+  $('.versao').textContent = `v${versao}`;
+  // A 1.0.0 é a primeira medição oficial; até lá, a abertura avisa que o projeto está em construção.
+  if (!versao.startsWith('0.')) $('.etapa').remove();
   $('.estado').textContent = simulado ? 'Simulação' : `Medição oficial, ${data}`;
   $('.estado').classList.toggle('simulado', simulado);
   const repeticoes = Object.values(comumDeQualquer())[0]?.rodadas ?? 0;

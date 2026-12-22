@@ -9,10 +9,17 @@
   --osso: #d8d5ce;
   --aco: #777c83;      /* só em traços e textos grandes */
   --aco-claro: #a0a4aa; /* texto secundário: 7:1 no carvão */
-  /* Marcas dos dois lados, mais claras que o bordô para ler sobre o carvão. */
-  --a: #ad4456;
-  --a-texto: #dc8c98;
-  --b: #c2a878;
+  --bordo-claro: #ad4456;
+  --alerta: #dc8c98;    /* simulação, falha e fora do SLO: sempre com o texto que diz o quê */
+  /* A cor de cada stack, a mesma na página inteira. Os 21 pares se distinguem, também com
+     daltonismo: ao trocar uma, rode `make paleta`. */
+  --stack-go: #d4b666;     /* ouro */
+  --stack-rust: #c64a68;   /* rubi */
+  --stack-zig: #618bc8;    /* aço azulado */
+  --stack-java: #ba7b26;   /* cobre */
+  --stack-node: #58bdad;   /* jade */
+  --stack-bun: #e6e0d9;    /* marfim */
+  --stack-python: #864fa8; /* ametista */
   --titulo: Cinzel, 'Times New Roman', serif;
   --texto: Inter, system-ui, sans-serif;
   --numero: 'JetBrains Mono', ui-monospace, monospace;
@@ -35,11 +42,32 @@ img { display: block; }
 .pular { position: absolute; left: 1rem; top: -4rem; z-index: 20; padding: .6rem 1rem; background: var(--osso); color: var(--obsidiana); }
 .pular:focus { top: .6rem; }
 
+/* A cor da stack em quem tem data-stack. --tinta é a das áreas grandes, como barras e torres: cheia
+   em quem está no confronto ou apontada, apagada nas outras. Sem isso, sete cores brigam na tela. */
+[data-stack=go] { --cor: var(--stack-go); }
+[data-stack=rust] { --cor: var(--stack-rust); }
+[data-stack=zig] { --cor: var(--stack-zig); }
+[data-stack=java] { --cor: var(--stack-java); }
+[data-stack=node] { --cor: var(--stack-node); }
+[data-stack=bun] { --cor: var(--stack-bun); }
+[data-stack=python] { --cor: var(--stack-python); }
+[data-stack] { --tinta: color-mix(in oklab, var(--cor) 62%, var(--carvao)); }
+[data-stack]:is(.a, .b, .acesa) { --tinta: var(--cor); }
+.com-foco [data-stack]:not(.acesa) { --tinta: color-mix(in oklab, var(--cor) 26%, var(--carvao)); }
+.com-foco [data-stack]:is(.a, .b):not(.acesa) { --tinta: color-mix(in oklab, var(--cor) 55%, var(--carvao)); }
+.peca { color: var(--cor, currentColor); }
+
+/* O tabuleiro ao fundo de algumas seções: quase não se vê, e some antes de chegar nos dados. */
+:is(.arena, .secao-de-experimentos, .secao-final, .metodo) { position: relative; isolation: isolate; }
+:is(.arena, .secao-de-experimentos, .secao-final, .metodo)::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: repeating-conic-gradient(#ffffff09 0 25%, transparent 0 50%) 50% 0 / 11rem 11rem; -webkit-mask: radial-gradient(60% 26rem at 74% 10rem, #000, transparent); mask: radial-gradient(60% 26rem at 74% 10rem, #000, transparent); }
+
 /* Topo */
 .topo { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: clamp(1rem, 2.4vw, 2.6rem); height: var(--topo); padding: 0 var(--margem); background: color-mix(in srgb, var(--obsidiana) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .3s; }
 .topo.descolado { border-color: var(--linha); }
 .marca { display: flex; align-items: center; gap: .85rem; font: 600 1.45rem var(--titulo); text-decoration: none; white-space: nowrap; }
-.marca span { display: grid; gap: .3rem; line-height: 1; }
+.letreiro { display: grid; gap: .3rem; line-height: 1; }
+.letreiro b { display: flex; align-items: baseline; gap: .6rem; font-weight: 600; }
+.versao { color: var(--aco-claro); font: 400 .72rem/1 var(--numero); }
 .logo { height: 3.75rem; width: auto; }
 .menu { display: flex; gap: clamp(.9rem, 1.5vw, 1.6rem); font-size: .92rem; white-space: nowrap; }
 .menu a { color: var(--aco-claro); text-decoration: none; padding: .5rem 0; box-shadow: inset 0 -2px transparent; transition: color .2s, box-shadow .2s; }
@@ -48,14 +76,13 @@ img { display: block; }
 .abrir-menu { display: none; padding: .45rem .8rem; background: none; border: 1px solid var(--linha); border-radius: 3px; font-size: .9rem; }
 .duelo { display: flex; align-items: center; gap: .4rem; margin-left: auto; opacity: 0; visibility: hidden; transform: translateY(-.4rem); transition: opacity .25s, transform .25s var(--suave), visibility .25s; }
 .descolado .duelo { opacity: 1; visibility: visible; transform: none; }
-.seletor { appearance: none; padding: .4rem .8rem; background: var(--carvao); border: 1px solid var(--linha); border-bottom: 2px solid var(--a); border-radius: 3px; font-size: .9rem; font-weight: 600; cursor: pointer; text-align: center; }
-.seletor.b { border-bottom-color: var(--b); }
+.seletor { appearance: none; padding: .4rem .8rem; background: var(--carvao); border: 1px solid var(--linha); border-bottom: 2px solid var(--cor); border-radius: 3px; font-size: .9rem; font-weight: 600; cursor: pointer; text-align: center; }
 .seletor option { background: var(--carvao); color: var(--osso); }
 .trocar { width: 2rem; height: 2rem; background: none; border: 0; color: var(--aco-claro); font-size: 1.1rem; border-radius: 3px; }
 .trocar:hover { color: var(--osso); background: var(--carvao); }
 .selo { display: inline-block; padding: .28rem .6rem; border: 1px solid currentColor; border-radius: 2px; font: 500 .75rem/1.2 var(--numero); white-space: nowrap; }
 .estado { color: var(--ouro); font: 500 .72rem/1 var(--numero); }
-.estado.simulado { color: var(--a-texto); }
+.estado.simulado { color: var(--alerta); }
 
 /* Abertura */
 .abertura { position: relative; display: grid; grid-template-rows: 1fr auto; min-height: min(calc(100svh - var(--topo)), 64rem); padding: 0 var(--margem); overflow: hidden; isolation: isolate; }
@@ -82,6 +109,11 @@ img { display: block; }
 .palco-da-assinatura > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .palco-da-assinatura img { opacity: 0; }
 .chamada { align-self: center; max-width: 41rem; padding: 2.5rem 0 2rem; }
+.antetitulo { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; }
+/* Aparece enquanto a versão começa com zero. */
+.etapa { display: inline-flex; align-items: center; gap: .55rem; padding: .34rem .7rem; background: color-mix(in srgb, var(--ouro) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ouro) 45%, transparent); border-radius: 2px; color: #dcc597; font: 500 .8rem/1.2 var(--texto); }
+.etapa::before { content: ''; width: .42rem; height: .42rem; background: var(--ouro); transform: rotate(45deg); animation: respirar 2.4s ease-in-out infinite alternate; }
+@keyframes respirar { from { opacity: .45; } to { opacity: 1; box-shadow: 0 0 .5rem var(--ouro); } }
 .gambito { font: 500 1.05rem var(--titulo); color: var(--ouro); }
 h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height: .98; letter-spacing: -.01em; }
 .lema { font-size: clamp(1.15rem, 1.6vw, 1.4rem); font-weight: 500; }
@@ -104,12 +136,11 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .regua { position: relative; height: 6.6rem; margin-top: .4rem; }
 .regua svg.fios { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .posto { position: absolute; bottom: 1.35rem; display: grid; justify-items: center; width: 5.6rem; margin-left: -2.8rem; padding: 0; background: none; border: 0; color: var(--aco-claro); font-size: .82rem; line-height: 1.25; transition: color .2s; }
-.posto b { font-weight: 600; color: var(--osso); }
+.posto b { margin-bottom: .15rem; font-weight: 600; color: var(--osso); }
 .posto .valor { font-family: var(--numero); font-size: .78rem; }
-.posto .peca { height: 2.3rem; color: var(--aco); transition: color .2s, transform .3s var(--suave); }
-.posto:hover .peca { color: var(--osso); transform: translateY(-3px); }
-.posto.a .peca { color: var(--a); }
-.posto.b .peca { color: var(--b); }
+.posto .peca { height: 2.3rem; transition: transform .3s var(--suave); }
+.posto:hover .peca { transform: translateY(-3px); }
+.posto:is(.a, .b) b { box-shadow: 0 2px var(--cor); }
 
 /* Arena */
 .arena, .confronto { padding: clamp(4rem, 8vw, 7rem) var(--margem) 0; }
@@ -119,30 +150,29 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .casas { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--linha); }
 .casa { position: relative; display: grid; grid-template-rows: 1fr auto; justify-items: center; min-width: 0; padding: 2.4rem .6rem 1.2rem; background: var(--carvao); border: 0; isolation: isolate; text-align: center; }
 .casa:nth-child(even) { background: #0e0f12; }
-.casa::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; background: radial-gradient(70% 55% at 50% 45%, var(--luz, #d8d5ce1f), transparent); transition: opacity .35s; }
+.casa::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0; background: radial-gradient(70% 55% at 50% 45%, color-mix(in srgb, var(--cor) var(--luz, 14%), transparent), transparent); transition: opacity .35s; }
 .casa:hover::before, .casa[aria-pressed=true]::before { opacity: 1; }
-.casa.a { --luz: #ad445673; box-shadow: inset 0 -3px var(--a); }
-.casa.b { --luz: #c2a8784d; box-shadow: inset 0 -3px var(--b); }
+.casa[aria-pressed=true] { --luz: 34%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cor) 45%, transparent), inset 0 -3px var(--cor); }
 .casa:focus-visible { outline-offset: -4px; z-index: 1; }
 .casa .coordenada { position: absolute; top: .6rem; left: .7rem; }
 .coordenada { font: 400 .75rem var(--numero); color: var(--aco-claro); }
 .casa .lado { position: absolute; top: .5rem; right: .6rem; }
 .lado { font: 600 .78rem var(--numero); }
-.a .lado { color: var(--a-texto); }
-.b .lado { color: var(--b); }
-.casa .palco { display: flex; align-items: end; height: clamp(9rem, 21vw, 21rem); }
+.casa .palco { position: relative; display: flex; align-items: end; height: clamp(9rem, 21vw, 21rem); }
 /* A mesma escala para todas: o rei é o mais alto. */
-.casa img { height: calc(var(--altura) * 100%); transition: transform .4s var(--suave); }
+/* A luz no chão, embaixo da peça escolhida. */
+.casa .palco::after { content: ''; position: absolute; left: -12%; right: -12%; bottom: -1rem; height: 2.4rem; z-index: -1; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--cor) 75%, transparent), transparent); opacity: 0; transition: opacity .35s; }
+.casa[aria-pressed=true] .palco::after { opacity: 1; }
+.casa img { height: calc(var(--altura) * 100%); transition: transform .4s var(--suave), filter .35s; }
+.casa:not([aria-pressed=true], :hover, :focus-visible) img { filter: brightness(.84); }
 .casa:hover img, .casa[aria-pressed=true] img { transform: translateY(-.5rem); }
-.casa strong { display: block; margin-top: 1.1rem; font: 600 1.25rem var(--titulo); }
+.casa strong { display: block; margin: 1.1rem 0 .5rem; padding-bottom: .5rem; background: linear-gradient(var(--cor) 0 0) 50% 100% / 1.6rem 2px no-repeat; font: 600 1.25rem var(--titulo); }
 .casa .com { display: block; min-height: 2.6em; color: var(--aco-claro); font-size: .82rem; line-height: 1.3; }
 
 /* Mesa do confronto */
 .confronto { padding-top: 1.5rem; }
 .mesa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 33rem) minmax(0, 1fr); gap: clamp(1rem, 2.4vw, 2.5rem); align-items: stretch; }
-.ficha { position: relative; display: grid; align-content: space-between; gap: 1rem; padding: 1.4rem; background: linear-gradient(200deg, color-mix(in srgb, var(--cor) 26%, var(--carvao)), var(--carvao) 55%); overflow: hidden; }
-.ficha.a { --cor: var(--bordo); border-top: 3px solid var(--a); }
-.ficha.b { --cor: #6d5a38; border-top: 3px solid var(--b); }
+.ficha { position: relative; display: grid; align-content: space-between; gap: 1rem; padding: 1.4rem; background: linear-gradient(200deg, color-mix(in srgb, var(--cor) 20%, var(--carvao)), var(--carvao) 55%); border-top: 3px solid var(--cor); overflow: hidden; }
 .ficha .cabeca { display: flex; justify-content: space-between; align-items: end; height: 9.5rem; }
 .ficha .retrato { height: calc(var(--altura) * 100%); }
 .ficha .nome { font-size: clamp(1.8rem, 3vw, 2.7rem); }
@@ -153,18 +183,16 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .centro { display: grid; align-content: space-between; gap: .8rem; }
 .instrucao { font-weight: 600; }
 
-.tabuleiro { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--linha); }
-.cenario { position: relative; display: grid; align-content: space-between; aspect-ratio: 1; padding: .7rem; background: var(--carvao-claro); border: 0; text-align: left; transition: background .2s; }
-.cenario:nth-child(2), .cenario:nth-child(4), .cenario:nth-child(5), .cenario:nth-child(7) { background: #0e0f12; }
-.cenario:hover { background: #2a2d33; }
-.cenario[aria-pressed=true] { background: var(--bordo); box-shadow: inset 0 0 0 1px var(--ouro); }
+.tabuleiro { --colunas: 4; position: relative; display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); grid-auto-rows: 1fr; border: 1px solid var(--linha); background: repeating-conic-gradient(#0e0f12 0 25%, var(--carvao-claro) 0 50%) 0 0 / calc(200% / var(--colunas)) calc(25% * var(--colunas)); }
+/* A casa escolhida anda pelo tabuleiro como uma torre: primeiro na fileira, depois na coluna. */
+.marcador { position: absolute; left: calc(mod(var(--casa), var(--colunas)) * 100% / var(--colunas)); top: calc(round(down, var(--casa) / var(--colunas), 1) * 12.5% * var(--colunas)); width: calc(100% / var(--colunas)); height: calc(12.5% * var(--colunas)); background: var(--bordo); box-shadow: inset 0 0 0 1px var(--ouro); transition: left .28s var(--suave), top .28s var(--suave) .16s; }
+.cenario { position: relative; display: grid; align-content: space-between; aspect-ratio: 1; padding: .7rem; background: none; border: 0; text-align: left; transition: background .2s; }
+.cenario:not([aria-pressed=true]):hover { background: #ffffff12; }
 .cenario:focus-visible { z-index: 1; }
 .cenario .codigo { font: 600 1.6rem/1 var(--titulo); }
 .cenario .quem { position: absolute; top: .6rem; right: .6rem; height: 1.9rem; font: 500 1.1rem var(--numero); color: var(--aco-claro); }
 .cenario .quem .peca { height: 100%; }
-.cenario .quem.a { color: var(--a); }
-.cenario .quem.b { color: var(--b); }
-.cenario[aria-pressed=true] .quem.a { color: #e79ca7; }
+.cenario[aria-pressed=true] .peca { color: color-mix(in oklab, var(--cor) 50%, var(--osso)); }
 .cenario .chamado { font-size: .82rem; line-height: 1.2; }
 .legenda-do-tabuleiro { color: var(--aco-claro); font-size: .82rem; }
 
@@ -173,11 +201,11 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .veredito { display: grid; gap: .7rem; max-width: 60rem; }
 .veredito .contexto { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; color: var(--aco-claro); font-size: .92rem; }
 .veredito h3 { font: 600 clamp(1.4rem, 2.5vw, 2.1rem)/1.25 var(--texto); letter-spacing: -.015em; }
-.veredito .de-a { color: var(--a-texto); }
-.veredito .de-b { color: var(--b); }
+.veredito .de { white-space: nowrap; box-shadow: 0 2px var(--cor); }
+.veredito .de .peca { height: .92em; margin-right: .22em; vertical-align: -.1em; }
 .selo { color: var(--aco-claro); }
 .selo.bom { color: var(--ouro); }
-.selo.ruim { color: var(--a-texto); }
+.selo.ruim { color: var(--alerta); }
 .analise { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 4vw, 4rem); margin-top: 2.2rem; }
 .analise.unica { grid-template-columns: minmax(0, 52rem); justify-content: center; }
 .analise h4 { margin: 0; font: 600 1rem var(--texto); }
@@ -194,9 +222,14 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .medidas .numero { font-family: var(--numero); color: var(--aco-claro); white-space: nowrap; }
 .medidas .numero.frente { color: var(--osso); font-weight: 700; }
 .trilho { position: relative; display: block; height: .5rem; margin-top: .3rem; }
-.trilho i { position: absolute; top: 0; bottom: 0; background: var(--b); border-radius: 0 3px 3px 0; left: 0; transition: width .5s var(--suave); }
-.do-a .trilho i { left: auto; right: 0; background: var(--a); border-radius: 3px 0 0 3px; }
-.trilho u { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--osso); left: var(--de); width: var(--ate); }
+.trilho i { position: absolute; top: 0; bottom: 0; background: var(--cor); border-radius: 0 3px 3px 0; left: 0; transform-origin: left; }
+.do-a .trilho i { left: auto; right: 0; border-radius: 3px 0 0 3px; transform-origin: right; }
+.partida .trilho i { animation: crescer .5s var(--suave); }
+@keyframes crescer { from { transform: scaleX(0); } }
+/* O traço das repetições só faz sentido com a barra parada. */
+.partida .trilho u { animation: surgir .6s; }
+@keyframes surgir { 0%, 70% { opacity: 0; } }
+.trilho u { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--osso); box-shadow: 0 0 0 1px #090a0c99; left: var(--de); width: var(--ate); }
 .do-a .trilho u { left: auto; right: var(--de); }
 .grafico { position: relative; margin-top: 1rem; }
 .grafico svg { display: block; width: 100%; overflow: visible; }
@@ -204,9 +237,10 @@ h1 { margin: .6rem 0 1.4rem; font-size: clamp(3rem, 6.6vw, 6.4rem); line-height:
 .grafico text.serie { font: 600 13px var(--texto); fill: var(--osso); }
 .grafico .grade { stroke: var(--linha); }
 .grafico .slo { stroke: var(--osso); stroke-dasharray: 5 5; }
-.grafico .outra { fill: none; stroke: #4a4e55; stroke-width: 1; }
+.grafico .outra { fill: none; stroke-width: 1; }
 .grafico .linha { fill: none; stroke-width: 2.2; stroke-linejoin: round; }
 .dica { position: absolute; top: 0; z-index: 2; min-width: 11rem; padding: .6rem .8rem; background: var(--obsidiana); border: 1px solid var(--linha); font-size: .82rem; pointer-events: none; }
+.dica i { display: inline-block; width: .8rem; height: 2px; margin-right: .45rem; vertical-align: .28em; }
 .dica b { font-family: var(--numero); font-weight: 500; float: right; margin-left: 1rem; }
 
 /* Da seção Explorar em diante */
@@ -225,22 +259,20 @@ main h3 { font-family: var(--texto); }
 .barras, .cauda ul, .colunas, .maquinas ul { margin: 0; padding: 0; list-style: none; }
 .barras { margin-top: 1rem; }
 .barras li:not(:has(button)), .barras button { display: grid; grid-template-columns: var(--nomes, 6.6rem) minmax(0, 1fr) var(--numeros, 7.2rem); align-items: center; gap: .8rem; width: 100%; padding: .42rem 0; background: none; border: 0; text-align: left; font-size: .95rem; }
-.barras .peca { height: 1.7rem; color: var(--aco); transition: color .2s; }
+.barras .peca { height: 1.7rem; }
 .barras .numero { font-family: var(--numero); font-size: .9rem; text-align: right; white-space: nowrap; }
 .barras .numero.frente { font-weight: 700; }
 .barras .numero small { color: var(--ouro); font-size: .74rem; }
-.barras .trilho { height: 1rem; margin: 0; }
-.barras .trilho i { background: var(--aco); transition: background .2s; }
-.exploracao .trilho i { transform-origin: left; animation: crescer .5s var(--suave); }
-@keyframes crescer { from { transform: scaleX(0); } }
-.barras .trilho s { position: absolute; inset: -3px auto -3px 0; background: #2b2e34; border-radius: 0 3px 3px 0; }
-.barras button:hover .trilho i { background: var(--aco-claro); }
+.barras .dif { color: var(--aco-claro); font: 400 .8rem var(--numero); text-align: right; white-space: nowrap; }
+.barras.comparada button { grid-template-columns: var(--nomes, 6.6rem) minmax(0, 1fr) var(--numeros, 6.6rem) 3.4rem; }
+/* Atrás das barras, um tabuleiro de dez colunas: cada casa vale um décimo da maior barra. */
+.barras .trilho { --clara: #ffffff09; --escura: transparent; align-self: stretch; height: auto; min-height: 1rem; margin: -.42rem 0; background: repeating-linear-gradient(90deg, var(--clara) 0 10%, var(--escura) 0 20%); }
+.barras li:nth-child(even) .trilho { --clara: transparent; --escura: #ffffff09; }
+.barras .trilho i { top: calc(50% - .5rem); bottom: auto; height: 1rem; background: var(--tinta, var(--aco)); transition: background .2s, box-shadow .2s; }
+.barras :is(.a, .b, .acesa) .trilho i { box-shadow: 0 0 1.1rem color-mix(in srgb, var(--cor) 30%, transparent); }
+.barras .trilho s { position: absolute; inset: calc(50% - .7rem) auto calc(50% - .7rem) 0; background: #2b2e34; border-radius: 0 3px 3px 0; }
 .barras button:hover .quem { text-decoration: underline; text-underline-offset: .25em; }
-.barras .a .trilho i, .barras .a button:hover .trilho i { background: var(--a); }
-.barras .b .trilho i, .barras .b button:hover .trilho i { background: var(--b); }
-.barras .a .peca { color: var(--a); }
-.barras .b .peca { color: var(--b); }
-.barras .mudou .trilho i { background: var(--ouro); }
+.barras .mudou { --tinta: var(--cor); }
 
 .filtro-medidas { margin: 1rem 0 0; }
 .filtro-medidas button { border-color: transparent; }
@@ -257,18 +289,14 @@ main h3 { font-family: var(--texto); }
 .cauda .p99 { background: var(--osso); }
 .cauda .p999 { background: var(--carvao); border: 2px solid var(--osso); }
 .cauda li { display: grid; grid-template-columns: 6.6rem minmax(0, 1fr); align-items: center; gap: .8rem; padding: .42rem 0; font-size: .95rem; }
-.cauda .peca { height: 1.7rem; color: var(--aco); }
-.cauda .a .peca { color: var(--a); }
-.cauda .b .peca { color: var(--b); }
+.cauda .peca { height: 1.7rem; }
 .pista { position: relative; height: 1rem; }
 .pista > * { position: absolute; }
-.pista u { top: calc(50% - 1.5px); height: 3px; background: var(--aco); }
+.pista u { top: calc(50% - 1.5px); height: 3px; background: var(--tinta); transition: background .2s; }
 .pista s { top: -.95rem; bottom: -.95rem; border-left: 1px dashed var(--aco-claro); }
 .pista i { top: calc(50% - .35rem); margin-left: -.35rem; }
-.cauda .a :is(u, .p99) { background: var(--a); }
-.cauda .b :is(u, .p99) { background: var(--b); }
-.cauda .a .p999 { border-color: var(--a); }
-.cauda .b .p999 { border-color: var(--b); }
+.pista .p99 { background: var(--tinta); transition: background .2s; }
+.pista .p999 { border-color: var(--tinta); transition: border-color .2s; }
 .eixo { position: relative; height: 1.4rem; margin-left: 7.4rem; font: 400 .76rem var(--numero); color: var(--aco-claro); }
 .eixo span { position: absolute; top: .3rem; transform: translateX(-50%); white-space: nowrap; }
 .eixo .slo { color: var(--osso); transform: translateX(-75%); }
@@ -283,17 +311,14 @@ main h3 { font-family: var(--texto); }
 .colunas dl { display: grid; grid-template-columns: auto auto; gap: .1rem .6rem; margin-top: .5rem; font-size: .84rem; }
 .colunas dt { color: var(--aco-claro); text-align: right; }
 .colunas dd { font-family: var(--numero); text-align: left; }
-.torre { position: relative; display: flex; align-items: end; justify-content: center; width: 100%; height: var(--torre); background: var(--carvao); }
-.colunas li:nth-child(even) .torre { background: #0e0f12; }
-.coluna { position: relative; width: clamp(1.8rem, 46%, 5rem); background: linear-gradient(#777c83, #3a3d43); }
-.coluna .peca { position: absolute; bottom: 100%; left: 50%; height: clamp(2rem, 4.4vw, 3.4rem); transform: translateX(-50%); color: var(--aco-claro); }
-.colunas .a .coluna { background: linear-gradient(var(--a), var(--bordo)); }
-.colunas .b .coluna { background: linear-gradient(var(--b), #6d5a38); }
-.colunas .a .peca { color: var(--a); }
-.colunas .b .peca { color: var(--b); }
+.torre { position: relative; display: flex; align-items: end; justify-content: center; width: 100%; height: var(--torre); --clara: var(--carvao); --escura: #0e0f12; background: linear-gradient(var(--clara) 33.33%, var(--escura) 0 66.66%, var(--clara) 0); }
+/* Cada casa vale 50% da capacidade: a linha tracejada e a carga caem na divisa entre elas. */
+.colunas li:nth-child(even) .torre { --clara: #0e0f12; --escura: var(--carvao); }
+.coluna { position: relative; width: clamp(1.8rem, 46%, 5rem); background: linear-gradient(var(--tinta), color-mix(in oklab, var(--tinta) 42%, var(--obsidiana))); }
+.coluna .peca { position: absolute; bottom: 100%; left: 50%; height: clamp(2rem, 4.4vw, 3.4rem); transform: translateX(-50%); }
 .linha-da-carga, .linha-da-capacidade { position: absolute; left: 0; right: 0; z-index: 1; color: var(--aco-claro); font-size: .8rem; line-height: 1.4; pointer-events: none; }
 .cerco > span { padding: .4rem 0 0 calc(100% - 6.7rem); }
-.linha-da-carga { top: 0; border-top: 2px solid var(--a); }
+.linha-da-carga { top: 0; border-top: 2px solid var(--bordo-claro); }
 .linha-da-capacidade { top: calc(var(--torre) / 3); border-top: 1px dashed var(--osso); }
 
 .maquinas { padding: clamp(1.4rem, 3vw, 2.4rem); background: var(--carvao); }
@@ -301,16 +326,17 @@ main h3 { font-family: var(--texto); }
 .maquinas ul { margin-top: 1.4rem; }
 .maquinas li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 3rem; align-items: center; gap: .8rem; padding: .55rem 0; border-top: 1px solid var(--linha); }
 .fila-de-pecas { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(1.5rem, 99.9% / var(--mais)), 1fr)); row-gap: .3rem; }
-.fila-de-pecas .peca { height: 2.8rem; color: var(--aco); }
-.maquinas .a .peca { color: var(--a); }
-.maquinas .b .peca { color: var(--b); }
+.fila-de-pecas .peca { height: 2.8rem; color: var(--tinta); transition: color .2s; }
 .maquinas .numero { font: 500 1.35rem var(--numero); text-align: right; }
-.pegada { --nomes: 6rem; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2.8rem clamp(1.5rem, 3vw, 3rem); margin-top: 3rem; }
+.pegada { --nomes: 6rem; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2.8rem clamp(1.5rem, 3vw, 3rem); margin-top: 3rem; padding-top: 3rem; }
 .pegada > * { grid-column: span 2; }
 .pegada > :nth-child(n + 4) { grid-column: span 3; }
 
-.experimentos article { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 5rem); padding: 2.6rem 0; border-top: 1px solid var(--linha); }
-.experimentos article:first-child { padding-top: 0; border: 0; }
+/* A divisa entre grupos: duas fileiras de casas que somem para a direita. */
+.pegada, .experimentos article + article { position: relative; }
+:is(.pegada, .experimentos article + article)::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 10px; background: repeating-conic-gradient(#3a3e45 0 25%, transparent 0 50%) 0 0 / 10px 10px; -webkit-mask: linear-gradient(90deg, #000, transparent 62%); mask: linear-gradient(90deg, #000, transparent 62%); }
+.experimentos article { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 5rem); padding: 3rem 0 2.6rem; }
+.experimentos article:first-child { padding-top: 0; }
 .experimentos header { display: grid; align-content: start; gap: .9rem; color: var(--aco-claro); }
 .experimentos header h3 { font: 600 1.6rem/1.15 var(--titulo); color: var(--osso); text-wrap: balance; }
 .experimentos .conclusao { padding-left: 1rem; border-left: 2px solid var(--ouro); color: var(--osso); }
@@ -329,20 +355,21 @@ main h3 { font-family: var(--texto); }
 .final thead small { color: var(--aco-claro); font-size: .74rem; }
 .final thead button:hover b { color: var(--ouro); }
 .final [aria-sort=descending] b { color: var(--ouro); }
-.final tbody th { position: sticky; left: 0; z-index: 1; width: 9rem; padding-right: 1rem; background: var(--obsidiana); font: 600 1.05rem var(--titulo); text-align: left; white-space: nowrap; }
-.final tbody .peca { height: 2.2rem; margin-right: .7rem; vertical-align: middle; color: var(--aco); }
-.final .a .peca { color: var(--a); }
-.final .b .peca { color: var(--b); }
-.final td { --casa: var(--carvao-claro); height: 4.3rem; padding: .3rem; background: color-mix(in srgb, var(--bordo) var(--perto), var(--casa)); font: 400 .95rem var(--numero); text-align: center; white-space: nowrap; }
+.final tbody th { position: sticky; left: 0; z-index: 1; width: 9.6rem; padding: 0 1rem 0 .8rem; background: var(--obsidiana); font: 600 1.05rem var(--titulo); text-align: left; white-space: nowrap; }
+.final tbody .peca { height: 2.2rem; margin-right: .7rem; vertical-align: middle; }
+.final tbody :is(.a, .b) th { box-shadow: inset 2px 0 var(--cor); }
+/* A cor da stack com a mesma luminosidade em todas: a força da casa vem só do resultado. */
+.final tbody tr { --forte: oklch(from var(--cor) .42 calc(c * .72) h); }
+.final td { --casa: var(--carvao-claro); height: 4.3rem; padding: .3rem; background: color-mix(in oklab, var(--forte) var(--perto), var(--casa)); font: 400 .95rem var(--numero); text-align: center; white-space: nowrap; }
 .final tr:nth-child(odd) td:nth-child(odd), .final tr:nth-child(even) td:nth-child(even) { --casa: #0e0f12; }
-.final td.melhor { box-shadow: inset 0 0 0 2px var(--ouro); font-weight: 700; }
-.ruim { color: var(--a-texto); }
+.final td.melhor { box-shadow: inset 0 0 0 2px var(--osso); font-weight: 700; }
+.final .acesa td { filter: brightness(1.2); }
+.ruim { color: var(--alerta); }
 .secao-final > .nota { margin-top: 1rem; }
 
 /* As cores da simulação, que é desenhada por animacao.js */
-.bancada { --text-primary: var(--osso); --text-secondary: var(--aco-claro); --text-tertiary: #8b9097; --grid: var(--linha); --axis: #4a4e55; --surface-1: var(--carvao); --surface-2: var(--carvao-claro); --surface-3: #282c32; --accent: var(--ouro); --brand: var(--ouro); --warning: #d9a441; --selo-texto: var(--obsidiana);
-  --anim-fundo: #0e0f12; --anim-borda: var(--linha); --anim-req: #d3707f; --anim-resp: var(--osso); --anim-token: #d9a441; --anim-metrica: var(--ouro); --anim-controle: #8fa3b8; --anim-ok: #a9b58a; --anim-erro: #e0485e;
-  --stack-go: #c2a878; --stack-rust: #cf6b7b; --stack-zig: #9aa0a8; --stack-java: #b5806a; --stack-node: #8fa3b8; --stack-bun: #d8d5ce; --stack-python: #a08f63; }
+.bancada { --text-primary: var(--osso); --text-secondary: var(--aco-claro); --text-tertiary: #8b9097; --grid: var(--linha); --axis: #4a4e55; --surface-1: var(--carvao); --surface-2: var(--carvao-claro); --surface-3: #282c32; --accent: var(--ouro); --brand: var(--ouro); --warning: #d9a441;
+  --anim-fundo: #0e0f12; --anim-borda: var(--linha); --anim-req: #d3707f; --anim-resp: var(--osso); --anim-token: #d9a441; --anim-metrica: var(--ouro); --anim-controle: #8fa3b8; --anim-ok: #a9b58a; --anim-erro: #e0485e; }
 .controles { display: flex; flex-wrap: wrap; gap: .8rem; }
 .tocar { min-width: 5.6rem; padding: .45rem .9rem; background: none; border: 1px solid var(--aco); border-radius: 3px; font-size: .88rem; font-weight: 600; }
 .tocar:hover { border-color: var(--osso); }
@@ -356,7 +383,7 @@ main h3 { font-family: var(--texto); }
 .regras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem clamp(2rem, 6vw, 6rem); margin-top: 2.6rem; }
 .regras ul { display: grid; gap: .8rem; margin: 1rem 0 0; padding: 0; list-style: none; color: var(--aco-claro); }
 .regras li { position: relative; padding-left: 1.4rem; }
-.regras li::before { content: ''; position: absolute; left: .1rem; top: .55em; width: .45rem; height: .45rem; background: var(--a); transform: rotate(45deg); }
+.regras li::before { content: ''; position: absolute; left: .1rem; top: .55em; width: .45rem; height: .45rem; background: var(--bordo-claro); transform: rotate(45deg); }
 .regras b { color: var(--osso); }
 .regras p { display: flex; flex-wrap: wrap; gap: .5rem 1.6rem; margin-top: 1.6rem; }
 .aviso { margin: 0 var(--margem); padding: 1rem 1.2rem; border: 1px solid var(--ouro); color: var(--ouro); }
@@ -382,10 +409,7 @@ main h3 { font-family: var(--texto); }
   .pegada > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .mesa { grid-template-columns: 1fr 1fr; }
   .centro { grid-column: 1 / -1; grid-row: 1; }
-  .tabuleiro { grid-template-columns: repeat(8, minmax(0, 1fr)); }
-  .cenario:nth-child(n) { background: var(--carvao-claro); }
-  .cenario:nth-child(even) { background: #0e0f12; }
-  .cenario:nth-child(n)[aria-pressed=true] { background: var(--bordo); }
+  .tabuleiro { --colunas: 8; }
   .cenario .codigo { font-size: 1.3rem; }
   .cenario .chamado { font-size: .75rem; }
   .cenario .quem { height: 1.4rem; }
@@ -396,7 +420,8 @@ main h3 { font-family: var(--texto); }
   .logo { height: 3.3rem; }
   .topo { gap: .8rem; }
   /* Sem espaço para o nome, a situação da medição vira uma etiqueta embaixo do topo. */
-  .descolado .marca span { display: contents; font-size: 0; }
+  .descolado .letreiro { display: contents; font-size: 0; }
+  .descolado .versao { display: none; }
   .descolado .estado { position: absolute; top: calc(100% + 1px); left: 0; padding: .35rem .6rem .35rem var(--margem); background: var(--obsidiana); border-radius: 0 0 3px; }
   .abertura { min-height: 0; }
   .cena { inset: 0 0 auto; height: 34rem; }
@@ -407,14 +432,12 @@ main h3 { font-family: var(--texto); }
   .criadores button .convite, .criadores button:is(:hover, :focus-visible) .convite { right: calc(100% + .7rem); bottom: 50%; transform: translateY(50%); }
   .chao { right: -26rem; bottom: 6rem; }
   .chamada { padding-top: 9.5rem; }
-  .chamada h1 { text-shadow: 0 0 1.5rem var(--obsidiana); }
+  .chamada h1 { margin-top: 1rem; text-shadow: 0 0 1.5rem var(--obsidiana); }
   .regua { height: auto; display: grid; gap: .5rem; margin-top: 1rem; }
   .regua svg.fios { display: none; }
   .posto { position: relative; bottom: auto; left: auto !important; width: 100%; margin: 0; grid-template-columns: 1.6rem 4.6rem 1fr 4rem; align-items: center; justify-items: start; gap: .5rem; font-size: .92rem; }
   .posto .peca { height: 1.7rem; }
-  .posto::after { content: ''; order: 1; width: calc(var(--parte) * 100%); height: .5rem; background: var(--aco); border-radius: 0 3px 3px 0; }
-  .posto.a::after { background: var(--a); }
-  .posto.b::after { background: var(--b); }
+  .posto::after { content: ''; order: 1; width: calc(var(--parte) * 100%); height: .5rem; background: var(--tinta); border-radius: 0 3px 3px 0; }
   .posto .valor { order: 2; justify-self: end; }
   .titulo { grid-template-columns: 1fr; }
   .casas { grid-template-columns: repeat(4, 1fr); }
@@ -428,10 +451,7 @@ main h3 { font-family: var(--texto); }
   .casa .com { display: none; }
   .casa .coordenada { top: .4rem; left: .45rem; }
   .casa .lado { top: .35rem; right: .45rem; }
-  .tabuleiro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .cenario:nth-child(n) { background: var(--carvao-claro); }
-  .cenario:nth-child(2), .cenario:nth-child(4), .cenario:nth-child(5), .cenario:nth-child(7) { background: #0e0f12; }
-  .cenario:nth-child(n)[aria-pressed=true] { background: var(--bordo); }
+  .tabuleiro { --colunas: 4; }
   .cenario { aspect-ratio: auto; min-height: 5.6rem; padding: .5rem; }
   /* No celular o resultado vem logo depois do tabuleiro, e as fichas por último. */
   .confronto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
@@ -449,6 +469,7 @@ main h3 { font-family: var(--texto); }
   .filtro-cenarios button:not([aria-pressed=true]) { padding-inline: .7rem; font-size: 0; }
   .exploracao, .experimentos article, .regras { grid-template-columns: minmax(0, 1fr); }
   .barras li:not(:has(button)), .barras button, .cauda li { --nomes: 5.6rem; gap: .6rem; }
+  .barras.comparada button { --numeros: 5.6rem; grid-template-columns: var(--nomes) minmax(0, 1fr) var(--numeros) 3rem; }
   .cauda li { grid-template-columns: 5.6rem minmax(0, 1fr); }
   .eixo { margin-left: 6.2rem; }
   .barras .peca, .cauda .peca { height: 1.4rem; }
@@ -473,10 +494,18 @@ main h3 { font-family: var(--texto); }
   .final tbody .peca { height: 1.5rem; margin-right: .4rem; }
   .final td { font-size: .85rem; height: 3.6rem; }
 }
+@media (max-width: 430px) {
+  .marca, .letreiro { min-width: 0; }
+  .estado { white-space: normal; line-height: 1.25; }
+}
 @media (max-width: 380px) {
+  .marca { gap: .5rem; font-size: 1.1rem; }
   .trocar { display: none; }
   .seletor { width: 4.1rem; padding-inline: 0; font-size: .82rem; }
   .abrir-menu { padding-inline: .6rem; }
+}
+@media (max-width: 350px) {
+  .versao { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

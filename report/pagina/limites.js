@@ -12,7 +12,7 @@ function pintarLimites() {
   $('#limites .conclusao').textContent = ordem.length < 2 ? '' : `${nome(melhor)} mantém ${porcento(mantida.valor(melhor).mediana)} da própria capacidade no pico; ${nome(pior)}, ${porcento(mantida.valor(pior).mediana)}. ${naoVoltaram.length ? `${naoVoltaram.map(nome).join(' e ')} não ${naoVoltaram.length > 1 ? 'voltaram' : 'voltou'} ao SLO em 60 s.` : 'Todas voltaram ao SLO depois do pico.'}`;
   $('.colunas').replaceChildren(...ordem.map((s) => {
     const m = mantida.valor(s), { sobreviveu, rodadas } = DADOS.saturacao[s], v = volta.valor(s);
-    return el('li', { class: ladoDe(s) },
+    return el('li', { class: ladoDe(s), 'data-stack': s },
       el('div', { class: 'torre', 'aria-hidden': 'true' }, el('div', { class: 'coluna', style: `--mantida:${(Math.min(m.mediana, teto) / teto) * 100}%;height:var(--mantida)` }, peca(s))),
       el('strong', {}, nome(s)), el('span', { class: 'numero' }, porcento(m.mediana)),
       el('dl', {}, el('dt', {}, 'volta'), el('dd', { class: v ? null : 'ruim' }, v ? volta.formato(v.mediana) : '> 60 s'), el('dt', {}, 'p99'), el('dd', {}, p99.valor(s) ? ms(p99.valor(s).mediana) : '–'),

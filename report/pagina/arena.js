@@ -49,5 +49,5 @@ function pintarArena() {
     no.setAttribute('aria-pressed', String(!!lado));
     $('.lado', no).textContent = lado ? `Lado ${lado.toUpperCase()}` : '';
   }
-  for (const seletor of $$('.seletor')) seletor.value = estado[seletor.dataset.lado];
+  for (const seletor of $$('.seletor')) seletor.value = seletor.dataset.stack = estado[seletor.dataset.lado];
 }

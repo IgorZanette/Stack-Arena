@@ -28,6 +28,7 @@ const mib = (v) => `${inteiro.format(v / 2 ** 20)} MiB`;
 const mb = (v) => `${inteiro.format(v / 1e6)} MB`;
 const porcento = (v) => `${inteiro.format(v * 100)}%`;
 const nome = (stack) => DADOS.nomes[stack];
+const corDa = (stack) => `var(--stack-${stack})`;
 
 const mesEAno = (iso) => new Intl.DateTimeFormat('pt-BR', { month: 'short', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso));
 

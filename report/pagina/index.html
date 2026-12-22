@@ -23,7 +23,7 @@
 <a class="pular" href="#arena">Ir para a arena</a>
 
 <header class="topo">
-  <a class="marca" href="#inicio"><img class="logo" alt="" width="53" height="60"><span>Stack Arena<small class="estado"></small></span></a>
+  <a class="marca" href="#inicio"><img class="logo" alt="" width="53" height="60"><span class="letreiro"><b>Stack Arena <small class="versao"></small></b><small class="estado"></small></span></a>
   <button class="abrir-menu" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
   <nav class="menu" id="menu" aria-label="Seções">
     <a href="#arena">Arena</a>
@@ -49,7 +49,10 @@
     <img class="heroi" alt="">
   </div>
   <div class="chamada">
-    <p class="gambito">The Performance Gambit</p>
+    <div class="antetitulo">
+      <p class="gambito">The Performance Gambit</p>
+      <p class="etapa">Em desenvolvimento</p>
+    </div>
     <h1>The Stack Arena</h1>
     <p class="lema">Mesma API. Mesmas regras. Desempenhos diferentes.</p>
     <p class="resumo">Sete stacks implementam a mesma API de banco, com o mesmo SQL, 2 CPUs e 1 GB de memória cada. A pergunta é quanta carga cada uma aguenta sem que o p99 passe de 100 ms.</p>
@@ -83,7 +86,7 @@
 <section class="arena" id="arena">
   <header class="titulo">
     <h2>Escolha duas peças</h2>
-    <p>Cada stack tem a sua. A peça é só uma identidade: rei e peão começam na mesma linha e seguem as mesmas regras.</p>
+    <p>Cada stack tem uma peça e uma cor, as mesmas em toda a página. São só identidade: rei e peão começam na mesma linha e seguem as mesmas regras.</p>
   </header>
   <div class="casas" role="group" aria-label="Stacks"></div>
 </section>
@@ -149,7 +152,7 @@
 <section class="secao-final" id="final">
   <header class="titulo">
     <h2>Tabuleiro final</h2>
-    <p>Quanto mais bordô a casa, mais perto a stack ficou da melhor naquele cenário. O contorno dourado marca a melhor e quem empata com ela.</p>
+    <p>Cada linha tem a cor da sua stack. Quanto mais forte a casa, mais perto da melhor naquele cenário. O contorno claro marca a melhor e quem empata com ela.</p>
   </header>
   <div class="rolagem" tabindex="0" role="region" aria-label="Tabela com todos os resultados"><table class="final"></table></div>
   <p class="nota">Toque num cenário para ordenar. <a class="brutos">Dados brutos de cada rodada</a></p>

@@ -12,7 +12,6 @@ const AnimacaoMedicao = (() => {
     ['go', 'Go'], ['rust', 'Rust'], ['zig', 'Zig'], ['java', 'Java'], ['node', 'Node.js'], ['bun', 'Bun'], ['python', 'Python'],
   ];
   const NOME = Object.fromEntries(STACKS);
-  const CURTO = { go: 'Go', rust: 'Rs', zig: 'Zg', java: 'Jv', node: 'Nd', bun: 'Bn', python: 'Py' };
   // Números inventados, só para o desenho ter forma.
   const CAPACIDADE = { rust: 33000, go: 27700, zig: 23600, bun: 20200, java: 18400, node: 14400, python: 5850 };
   const CPU_US = { rust: 61, go: 75, zig: 84, bun: 99, java: 111, node: 138, python: 340 };
@@ -122,10 +121,10 @@ const AnimacaoMedicao = (() => {
     return linhas;
   }
 
-  /** Selo da stack: a cor dela com as letras. */
+  /** Selo da stack: a silhueta da peça, na cor dela. O desenho original tem 100 de altura e centro em x = 50. */
   function selo(x, y, stack, tam = 22) {
-    return ret(x, y, tam * 1.25, tam, { rx: tam * 0.3, fill: COR.stack(stack), stroke: 'none' }) +
-      txt(x + tam * 0.625, y + tam * 0.68, CURTO[stack], { tam: tam * 0.42, peso: 600, fonte: 'mono', ancora: 'middle', cor: 'var(--selo-texto)' });
+    const escala = (tam * 1.2) / 100;
+    return `<path transform="translate(${x + tam * 0.625 - 50 * escala} ${y - tam * 0.1}) scale(${escala})" d="${DESENHOS.pecas[stack].d}" fill-rule="evenodd" style="fill:${COR.stack(stack)}"/>`;
   }
 
   /** Ícones de linha, 20×20, desenhados a partir de (x, y). */
@@ -673,8 +672,9 @@ const AnimacaoMedicao = (() => {
         const atual = atualRodada && r.posicao === i;
         const feito = r && (r.rodada > rodada || (atualRodada && r.posicao > i));
         const cor = COR.stack(stack);
-        s += ret(cx, y, 48, 28, { rx: 14, fill: atual || feito ? cor : COR.cartao2, stroke: atual ? cor : COR.borda, opac: feito ? 0.55 : 1, sw: atual ? 2 : 1 });
-        s += txt(cx + 24, y + 18, CURTO[stack], { tam: 10.5, ancora: 'middle', peso: 700, fonte: 'marca', cor: atual || feito ? 'var(--selo-texto)' : COR.fraco });
+        // Uma casa por stack: a peça acende na vez dela e continua acesa depois.
+        s += ret(cx, y, 48, 28, { rx: 0, fill: (rodada + i) % 2 ? COR.cartao3 : COR.fundo, stroke: atual ? cor : COR.borda, sw: atual ? 2 : 1 });
+        s += `<g opacity="${atual ? 1 : feito ? 0.8 : 0.28}">${selo(cx + 11.5, y + 4, stack, 20)}</g>`;
         if (atual) s += ret(cx, y + 32, 48 * limitar(r.dentro), 3, { rx: 1.5, fill: cor, stroke: 'none' });
       });
     }
@@ -846,13 +846,16 @@ const AnimacaoMedicao = (() => {
       s += circ(lx + 5, 686, 4.5, cor) + txt(lx + 15, 690, nome, { tam: 11.5, cor: COR.fraco });
       lx += 32 + nome.length * 6.4;
     }
-    // Progresso de cada passo.
+    // Progresso: cada passo é um trecho de casas, que se enchem com o tempo.
     CAPITULOS.forEach((cap, i) => {
       const xa = 28 + (cap.ini / DURACAO) * 1144;
       const xb = 28 + (cap.fim / DURACAO) * 1144;
       const f = limitar((t - cap.ini) / (cap.fim - cap.ini));
-      s += ret(xa + 2, 706, xb - xa - 4, 5, { rx: 2.5, fill: COR.grade, stroke: 'none' });
-      s += ret(xa + 2, 706, (xb - xa - 4) * f, 5, { rx: 2.5, fill: i === e.capitulo ? COR.destaque : COR.eixo, stroke: 'none' });
+      const casas = Math.round((xb - xa) / 13), lado = (xb - xa - 5) / casas;
+      for (let k = 0; k < casas; k++) {
+        const cheia = k < f * casas;
+        s += ret(xa + 2 + k * lado, 704, lado, 9, { rx: 0, fill: !cheia ? COR.grade : i === e.capitulo ? COR.destaque : COR.eixo, stroke: 'none', opac: k % 2 ? 0.55 : 1 });
+      }
     });
     return s + '</svg>';
   }

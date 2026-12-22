@@ -126,6 +126,10 @@ site-simular: ## gera o site com resultados inventados, para desenvolver sem med
 arquitetura-gif: ## gera docs/img/arquitetura.gif a partir de docs/img/fonte (precisa de Chrome ou Edge)
 	$(PYTHON) docs/img/fonte/gerar_gif.py
 
+.PHONY: paleta
+paleta: ## confere se as cores das stacks se distinguem, também com daltonismo
+	@PYTHONUTF8=1 $(PYTHON) report/paleta.py
+
 .PHONY: pecas
 pecas: ## gera as peças de xadrez em 3D e os ícones (Node e Edge ou Chrome)
 	@PYTHONUTF8=1 $(PYTHON) report/pecas/gerar.py

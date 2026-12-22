@@ -3,7 +3,7 @@ let ordenadoPor = 'S5';
 
 function montarFinal() {
   $('.brutos').href = DADOS.meta.simulado ? 'https://github.com/IgorZanette/Stack-Arena/tree/main/results' : `https://github.com/IgorZanette/Stack-Arena/tree/${DADOS.meta.commit}/results`;
-  aoMudar(pintarFinal);
+  aoMudar(() => comLance($('.final'), pintarFinal));
 }
 
 function pintarFinal() {
@@ -19,9 +19,9 @@ function pintarFinal() {
   $('.final').replaceChildren(
     el('caption', { class: 'oculto' }, 'A medida principal de cada cenário, por stack'),
     el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Stack'), CENARIOS.map((c) => el('th', { scope: 'col', 'aria-sort': c === ordenadoPor ? 'descending' : 'none' },
-      el('button', { type: 'button', title: `Ordenar por ${DADOS.cenarios[c].nome}`, onclick: () => { ordenadoPor = c; pintarFinal(); $('.final [aria-sort=descending] button').focus(); } },
+      el('button', { type: 'button', title: `Ordenar por ${DADOS.cenarios[c].nome}`, onclick: () => { ordenadoPor = c; comLance($('.final'), pintarFinal); $('.final [aria-sort=descending] button').focus(); } },
         el('b', {}, c), el('span', {}, DADOS.cenarios[c].nome), el('small', {}, c.match(/S[178]/) ? principal(c).titulo : DADOS.cenarios[c].unidade)))))),
-    el('tbody', {}, ordem.map((s) => el('tr', { class: ladoDe(s) }, el('th', { scope: 'row' }, peca(s), nome(s)), CENARIOS.map((c) => {
+    el('tbody', {}, ordem.map((s) => el('tr', { class: ladoDe(s), 'data-stack': s }, el('th', { scope: 'row' }, peca(s), nome(s)), CENARIOS.map((c) => {
       const v = valor(c, s), m = principal(c);
       return el('td', { class: empata(c, s) ? 'melhor' : null, style: `--perto:${Math.round(perto(c, s) ** 1.6 * 100)}%`, title: v && v.maximo > v.minimo ? `De ${m.formato(v.minimo)} a ${m.formato(v.maximo)}` : null },
         v ? m.formato(v.mediana) : el('span', { class: 'ruim' }, invalidada(c, s) ? 'invalidado' : m.ausente?.(s) || '–'));

@@ -23,9 +23,10 @@ FONTES = Path(__file__).resolve().parent / "fontes"
 PAGINA = Path(__file__).resolve().parent / "pagina"
 PECAS = Path(__file__).resolve().parent / "pecas"
 LOGO = Path(__file__).resolve().parent / "logo"
+VERSAO = Path(__file__).resolve().parent / "VERSAO"
 SCRIPTS = [
-    "base.js", "medidas.js", "graficos.js", "barras.js", "abertura.js", "assinatura.js", "arena.js", "confronto.js",
-    "explorar.js", "limites.js", "custo.js", "experimentos.js", "final.js", "animacao.js", "metodo.js", "inicio.js",
+    "base.js", "medidas.js", "graficos.js", "barras.js", "lances.js", "abertura.js", "assinatura.js", "arena.js",
+    "confronto.js", "explorar.js", "limites.js", "custo.js", "experimentos.js", "final.js", "animacao.js", "metodo.js", "inicio.js",
 ]
 FAMILIAS = [
     ("Cinzel", "cinzel.woff2", "400 700"),
@@ -67,6 +68,7 @@ def montar(pasta):
 
     dados = {
         "meta": {
+            "versao": VERSAO.read_text(encoding="utf-8").strip(),
             "simulado": bool(metadata.get("simulado")),
             "inicio": metadata.get("inicio"),
             "fim": metadata.get("fim"),

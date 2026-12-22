@@ -1,9 +1,8 @@
 // Duas fichas, o tabuleiro de cenários e o resultado do cenário escolhido.
 const CENARIOS = Object.keys(DADOS.cenarios).sort();
-const COR = { a: '#ad4456', b: '#c2a878' };
 
 function montarConfronto() {
-  $('.tabuleiro').replaceChildren(...CENARIOS.map((c, i) => el('button', { class: 'cenario', type: 'button', 'data-cenario': c, onclick: () => mudar({ cenario: c }) },
+  $('.tabuleiro').replaceChildren(el('span', { class: 'marcador' }), ...CENARIOS.map((c) => el('button', { class: 'cenario', type: 'button', 'data-cenario': c, onclick: () => mudar({ cenario: c }) },
     el('span', { class: 'codigo' }, c), el('span', { class: 'quem' }), el('span', { class: 'chamado' }, DADOS.cenarios[c].nome))));
   aoMudar(pintarFichas);
   aoMudar(pintarTabuleiro);
@@ -14,6 +13,7 @@ function pintarFichas(antes) {
   for (const lado of ['a', 'b']) {
     const s = estado[lado], ficha = $(`.ficha.${lado}`);
     if (antes?.[lado] === s && ficha.childElementCount) continue;
+    ficha.dataset.stack = s;
     const info = DADOS.info[s], codigo = DADOS.codigo[s];
     const linhas = [['Versão', info.versao], ['Bibliotecas', info.bibliotecas], ['Execução', info.execucao], ['Modelo', info.modelo], codigo && ['Código', `${inteiro.format(codigo.linhas)} linhas`], codigo && ['Dependências', codigo.dependencias]].filter(Boolean);
     ficha.replaceChildren(
@@ -25,10 +25,11 @@ function pintarFichas(antes) {
 }
 
 function pintarTabuleiro() {
+  $('.marcador').style.setProperty('--casa', CENARIOS.indexOf(estado.cenario));
   for (const no of $$('.cenario')) {
     const c = no.dataset.cenario, quem = aFrente(c), marca = $('.quem', no);
     no.setAttribute('aria-pressed', String(c === estado.cenario));
-    marca.className = `quem ${quem || ''}`;
+    marca.dataset.stack = estado[quem] || '';
     marca.replaceChildren(quem === 'empate' ? '≈' : quem ? peca(estado[quem]) : '–');
     no.setAttribute('aria-label', `${c}, ${DADOS.cenarios[c].nome}: ${quem === 'empate' ? 'empate técnico' : quem ? `${nome(estado[quem])} à frente` : 'sem comparação'}`);
   }
@@ -37,7 +38,7 @@ function pintarTabuleiro() {
 function veredito(cenario) {
   const { lista, frase = frasePadrao } = MEDIDAS[cenario], medida = lista[0], quem = aFrente(cenario);
   const x = medida.valor(estado.a), y = medida.valor(estado.b);
-  const de = (l) => el('span', { class: `de-${l}` }, nome(estado[l]));
+  const de = (l) => el('span', { class: 'de', 'data-stack': estado[l] }, peca(estado[l]), nome(estado[l]));
   const ruins = ['a', 'b'].filter((l) => invalidada(cenario, estado[l]));
   if (ruins.length) return ['Sem comparação: os saldos de ', de(ruins[0]), ruins[1] && [' e ', de(ruins[1])], ' não fecharam.'];
   if (!quem) {
@@ -76,7 +77,7 @@ function tabela(lista, daTaxa) {
       const lado = (l) => {
         const v = valores[l];
         const faixa = v && v.maximo > v.minimo ? `--de:${(v.minimo / maximo) * 100}%;--ate:${((v.maximo - v.minimo) / maximo) * 100}%` : null;
-        return el('td', { class: `do-${l}` }, el('span', { class: `numero${quem === l ? ' frente' : ''}` }, v ? m.formato(v.mediana) : m.ausente?.(estado[l]) || 'sem dado'),
+        return el('td', { class: `do-${l}`, 'data-stack': estado[l] }, el('span', { class: `numero${quem === l ? ' frente' : ''}` }, v ? m.formato(v.mediana) : m.ausente?.(estado[l]) || 'sem dado'),
           el('span', { class: 'trilho', title: v && faixa ? `De ${m.formato(v.minimo)} a ${m.formato(v.maximo)}` : null }, v && el('i', { style: `width:${(v.mediana / maximo) * 100}%` }), faixa && el('u', { style: faixa })));
       };
       const linha = el('tr', {}, lado('a'), el('th', { class: 'meio', scope: 'row' }, m.titulo, el('small', {}, m.detalhe || `${m.melhor} é melhor`)), lado('b'));
@@ -89,13 +90,13 @@ function curva(c) {
   const dados = DADOS.curvas[c] || {}, temCurva = ['a', 'b'].every((l) => dados[estado[l]]?.length);
   const slo = DADOS.cenarios[c].slo_ms;
   const montar = (pontosDe, resto) => linhas({
-    series: ['a', 'b'].map((l) => ({ nome: nome(estado[l]), cor: COR[l], pontos: pontosDe(estado[l]) })),
-    fundo: DADOS.stacks.filter((s) => s !== estado.a && s !== estado.b && pontosDe(s)?.length).map((s) => ({ pontos: pontosDe(s) })),
+    series: ['a', 'b'].map((l) => ({ nome: nome(estado[l]), cor: corDa(estado[l]), pontos: pontosDe(estado[l]) })),
+    fundo: DADOS.stacks.filter((s) => s !== estado.a && s !== estado.b && pontosDe(s)?.length).map((s) => ({ cor: corDa(s), pontos: pontosDe(s) })),
     y: { titulo: 'latência p99', formato: ms }, ...resto,
   });
   if (temCurva) {
     const unidade = c === 'S6' ? 'conversas/s' : DADOS.cenarios[c].unidade;
-    return el('div', {}, el('h4', {}, 'Até onde a latência aguenta'), el('p', { class: 'nota' }, `p99 em escala logarítmica por ${unidade}. A capacidade é onde a curva cruza o SLO. Em cinza, as outras stacks.`),
+    return el('div', {}, el('h4', {}, 'Até onde a latência aguenta'), el('p', { class: 'nota' }, `p99 em escala logarítmica por ${unidade}. A capacidade é onde a curva cruza o SLO. As linhas finas são as outras stacks.`),
       montar((s) => dados[s], { x: { titulo: unidade, formato: compacto }, limite: slo, rotuloDoLimite: `SLO ${ms(slo)}`, dica: (v) => `${compacto(v)} ${unidade}` }));
   }
   const tempo = (s) => comum(c, s)?.linha_do_tempo?.filter((p) => p.p99_ms > 0).map((p) => [p.inicio_s, p.p99_ms]);

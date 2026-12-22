@@ -9,4 +9,5 @@ montarCusto();
 montarExperimentos();
 montarFinal();
 montarMetodo();
+montarDestaque();
 ouvintes.forEach((f) => f());

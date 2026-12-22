@@ -3,7 +3,7 @@ const CARGA = 100_000;
 
 function montarCusto() {
   aoMudar(pintarMaquinas);
-  aoMudar(pintarPegada);
+  aoMudar(() => comLance($('.pegada'), pintarPegada));
 }
 
 function pintarMaquinas() {
@@ -11,7 +11,7 @@ function pintarMaquinas() {
     .map((s) => ({ s, n: Math.ceil(CARGA / DADOS.capacidade.S5[s].mediana) })).sort((a, b) => a.n - b.n);
   if (!linhas.length) return $('.maquinas').remove();
   $('.maquinas ul').style.setProperty('--mais', linhas.at(-1).n);
-  $('.maquinas ul').replaceChildren(...linhas.map(({ s, n }) => el('li', { class: ladoDe(s) },
+  $('.maquinas ul').replaceChildren(...linhas.map(({ s, n }) => el('li', { class: ladoDe(s), 'data-stack': s },
     el('span', { class: 'quem' }, nome(s)), el('span', { class: 'fila-de-pecas', 'aria-hidden': 'true' }, Array.from({ length: n }, () => peca(s))), el('span', { class: 'numero' }, n, el('span', { class: 'oculto' }, ' máquinas')))));
 }
 
