@@ -113,9 +113,8 @@ codigo: ## linhas de código e dependências diretas de cada stack
 ##@ Site
 
 .PHONY: site
-site: ## gera o site em report/site a partir de results/PASTA
-	@test -n "$(PASTA)" || { echo "informe a medição: make site PASTA=2027-01-10" >&2; exit 2; }
-	@$(PYTHON) report/gerar.py results/$(PASTA)
+site: ## gera o site em report/site a partir de results/PASTA (sem PASTA, a medição terminada mais recente)
+	@$(PYTHON) report/gerar.py $(if $(PASTA),results/$(PASTA))
 
 .PHONY: site-simular
 site-simular: ## gera o site com resultados inventados, para desenvolver sem medir

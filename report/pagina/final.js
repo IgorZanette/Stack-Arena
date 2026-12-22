@@ -2,7 +2,9 @@
 let ordenadoPor = 'S5';
 
 function montarFinal() {
-  $('.brutos').href = DADOS.meta.simulado ? 'https://github.com/IgorZanette/Stack-Arena/tree/main/results' : `https://github.com/IgorZanette/Stack-Arena/tree/${DADOS.meta.commit}/results`;
+  // A prévia não tem rodadas para mostrar.
+  if (DADOS.meta.simulado) $('.brutos').remove();
+  else $('.brutos').href = `https://github.com/IgorZanette/Stack-Arena/tree/${DADOS.meta.commit}/results`;
   aoMudar(() => comLance($('.final'), pintarFinal));
 }
 

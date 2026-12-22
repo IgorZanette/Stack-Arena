@@ -5,6 +5,7 @@ Gera uma página estática com os resultados de uma medição: `report/site/inde
 | Comando | Para que serve |
 |---|---|
 | `make site PASTA=2027-01-10` | Gera o site a partir de `results/2027-01-10` |
+| `make site` | Gera o site da medição terminada mais recente em `results/` |
 | `make site-simular` | Gera o site com resultados inventados, para desenvolver antes da medição |
 | `make site-ver` | Serve o site em http://localhost:8000 |
 | `make paleta` | Confere se as cores das stacks se distinguem, também com daltonismo |
@@ -15,6 +16,16 @@ Gera uma página estática com os resultados de uma medição: `report/site/inde
 | `make marca` | Refaz o banner do README e a imagem de compartilhamento, em `docs/img` |
 
 `report/site/` e `report/simulado/` não vão para o Git.
+
+## Publicação
+
+O workflow `.github/workflows/site.yml` publica o site no GitHub Pages:
+
+- **Push na `main`** que mexe em `results/`, `report/` ou `runner/bancada.py`: publica a medição terminada mais recente, a que tem `fim` no `metadata.json`. Enquanto não houver uma, publica a prévia, com números inventados.
+- **Pull request**: só confere que o site gera, nunca publica.
+- **Manual**, em Actions → Site → Run workflow: publica a pasta informada, ou a mais recente.
+
+A prévia mostra "Simulação" no topo o tempo todo, e a primeira medição oficial a substitui sozinha. O repositório precisa de Settings → Pages → Source em "GitHub Actions".
 
 ## Arquivos
 

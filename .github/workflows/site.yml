@@ -1,0 +1,73 @@
+# Publica o site no GitHub Pages.
+#
+# - Push na main que mexe no que o site usa: publica a medição terminada mais recente de
+#   results/. Enquanto não houver uma, publica a prévia, com números inventados e o aviso
+#   "Simulação" no topo. A primeira medição oficial a substitui sozinha.
+# - Pull request: só confere que o site gera, nunca publica.
+# - Manual (Actions → Site → Run workflow): publica a pasta informada, ou a mais recente.
+#
+# No GitHub, Settings → Pages → Source precisa estar em "GitHub Actions".
+
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: [results/**, report/**, runner/bancada.py, .github/workflows/site.yml]
+  pull_request:
+    paths: [report/**, runner/bancada.py, .github/workflows/site.yml]
+  workflow_dispatch:
+    inputs:
+      pasta:
+        description: Pasta em results/, como 2027-01-10. Vazio publica a medição terminada mais recente ou, sem nenhuma, a prévia
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Uma publicação por vez, sem cancelar a que já começou.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    env:
+      PASTA: ${{ inputs.pasta }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Procurar uma medição terminada
+        id: medicao
+        run: |
+          if [ -n "$PASTA" ] || grep -lsq '"fim"' results/*/metadata.json; then existe=true; else existe=false; fi
+          echo "existe=$existe" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar o site da medição
+        if: steps.medicao.outputs.existe == 'true'
+        run: make site PASTA="$PASTA"
+
+      - name: Gerar a prévia, com números inventados
+        if: steps.medicao.outputs.existe != 'true'
+        run: make site-simular
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: report/site
+
+  publicar:
+    needs: gerar
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

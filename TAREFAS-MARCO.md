@@ -7,11 +7,11 @@ O que dá para fazer sem a máquina da medição. A medição oficial fica com o
 ## Antes da medição
 
 ### 1. Terminar a publicação no GitHub Pages
-A branch `feat/site-github-pages` continua boa. Testada junto com a `main` atual, gera o site novo sem mudança no código.
+A branch `feat/site-github-pages` entrou na `main`, e o workflow agora publica uma prévia, com números inventados e o aviso "Simulação", até existir uma medição em `results/`.
 
-- [ ] Atualizar a branch com a `main`. O único conflito é no `PLANO-DE-ACAO.md`, que foi reescrito: fica a versão da `main`
-- [ ] Incluir `runner/bancada.py` nos `paths` do workflow: o site lê dali os nomes das stacks e dos cenários
-- [ ] Abrir o pull request. Será a primeira execução do workflow; a parte que publica só roda depois do merge, com o Pages ativado e uma medição em `results/`
+- [x] Juntar a branch com a `main`
+- [x] Incluir `runner/bancada.py` nos `paths` do workflow: o site lê dali os nomes das stacks e dos cenários
+- [ ] Conferir o site no ar, em https://igorzanette.github.io/Stack-Arena/
 
 ### 2. Revisar as sete APIs com olhos de fora
 É a tarefa que mais protege o resultado: a crítica mais comum a um benchmark é "essa stack foi mal escrita". Comparar cada `impls/<stack>/` com as [regras de equidade](docs/equidade.md) e com o SQL da [especificação](spec/README.md).
@@ -74,7 +74,6 @@ Nenhuma é obrigatória. As primeiras são as que mais acrescentam.
 ## Fica com o Igor
 
 - Todo o roteiro no Linux e a medição
-- Ativar o Pages em Settings → Pages → Source: "GitHub Actions"
 - Subir a [capa](docs/img/capa.png) em Settings → Social preview
 - Revisar os pull requests e avisar quando o código for congelado
 
