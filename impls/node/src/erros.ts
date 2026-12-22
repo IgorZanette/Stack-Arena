@@ -2,8 +2,7 @@ export type CodigoDeErro =
   | 'requisicao_invalida'
   | 'credenciais_invalidas'
   | 'conta_nao_encontrada'
-  | 'limite_excedido'
-  | 'erro_interno';
+  | 'limite_excedido';
 
 /** Um erro previsto no contrato. */
 export class ErroDaApi extends Error {

@@ -18,5 +18,6 @@ Os números da etapa de concorrência **não são resultado de benchmark**: não
 1. Criar `impls/<stack>/` com um `Dockerfile` que atenda na porta de `PORT`.
 2. Incluir o serviço `api-<stack>` em `infra/compose.yaml`, copiando o do Go.
 3. Incluir `api-<stack>: *medicao` em `infra/compose.medicao.yaml`.
-4. Incluir a stack em `matrix.stack`, no CI.
-5. Conferir com `make api-testar STACK=<stack>` e `make ensaio STACKS=<stack>`.
+4. Incluir a stack em `STACKS`, em `runner/bancada.py`, e os arquivos dela em `runner/codigo.py`.
+5. Incluir a stack em `matrix.stack`, no CI, e a peça dela em `report/pecas/pecas.mjs`.
+6. Conferir com `make api-testar STACK=<stack>` e `make ensaio STACKS=<stack>`.

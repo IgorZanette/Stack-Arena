@@ -2,7 +2,7 @@
 
 Como o Stack-Arena mede e até onde os resultados valem.
 
-> **A medição oficial ainda não foi feita.** Ela será uma só, com as sete stacks, e cada entrega publica uma parte dela. Este documento descreve todos os cenários.
+> **A medição oficial ainda não foi feita.**
 
 ## A pergunta
 
@@ -49,19 +49,17 @@ Tudo roda numa máquina só, um Intel i7-14700KF com Linux nativo. Cada componen
 | LLM falso do S6 | 8 núcleos E |
 | Prometheus, Grafana e coletores | 4 núcleos E |
 
-O runner confere a divisão dos núcleos e o modo de desempenho da CPU, e se recusa a medir se algo estiver errado ou se houver código sem commit.
+O runner confere a divisão dos núcleos e o modo de desempenho da CPU, e se recusa a medir se algo estiver errado.
 
 ## Como a carga é gerada
 
-O k6 envia requisições numa **taxa fixa**, mesmo que a API atrase. Com um número fixo de clientes esperando resposta, uma API lenta receberia menos carga, e a demora ficaria escondida.
-
-Cada medição começa com um aquecimento, que é descartado. Ele dá tempo para as conexões abrirem e para o JIT do Node e do Bun otimizar o código.
+O k6 envia requisições numa **taxa fixa**, mesmo que a API atrase. Com um número fixo de clientes, uma API lenta receberia menos carga, e a demora ficaria escondida. Cada medição começa com um aquecimento, que é descartado.
 
 ## Etapas
 
 **1. Busca da capacidade (S2 a S6), 3 vezes por stack.** A taxa sobe até a stack sair do SLO. Depois o intervalo é dividido ao meio até 5% de precisão. Cada taxa tem 10 s de aquecimento e 15 s de medição; a primeira, com a API recém-iniciada, tem 30 s. Uma reprovação perto do limite só vale se acontecer duas vezes; muito acima do SLO, vale na primeira. A segunda e a terceira busca partem da capacidade da anterior, em passos de 10%.
 
-**2. Rodadas na mesma taxa, 3 vezes por stack.** Do S2 ao S6, a taxa é 70% da capacidade da stack mais lenta do grupo comparado: todas as sete, ou as quatro da Entrega 1, que têm uma taxa própria. No S1, são 10 mil req/s. Com todas sob a mesma carga, latência e CPU podem ser comparadas. Cada rodada tem banco restaurado, API reiniciada, 60 s de aquecimento e 60 s de medição.
+**2. Rodadas na mesma taxa, 3 vezes por stack.** Do S2 ao S6, a taxa é 70% da capacidade da stack mais lenta. Uma segunda leva deixa a mais lenta de fora, com a taxa calculada pela seguinte, para as rápidas não serem comparadas quase ociosas. No S1, são 10 mil req/s. Cada rodada tem banco restaurado, API reiniciada, 60 s de aquecimento e 60 s de medição.
 
 **3. Conferência dos dados.** Depois de cada rodada do S3, do S5 e do S8, o saldo de cada conta precisa bater com a soma das transações, sem passar do limite. A stack que falhar é desclassificada no cenário.
 
@@ -87,9 +85,7 @@ Nos dois primeiros, a stack de base é medida de novo ao lado das variações. O
 
 ## O que é publicado
 
-Mediana, mínimo, máximo e variação de cada medida, junto com os dados brutos. Eles incluem todas as taxas testadas, as rodadas descartadas, o commit, a máquina, as imagens usadas e as datas de início e fim. Diferenças menores que a variação entre repetições não devem ser lidas como vitória.
-
-O resultado vale para as versões daquele mês. O site mostra a data no topo, numa ficha e em cada gráfico, e avisa quando a medição tem mais de 12 meses.
+Mediana, mínimo, máximo e variação de cada medida, com os dados brutos: todas as taxas testadas, as rodadas descartadas, o commit, a máquina, as imagens e as datas. Se as faixas de duas stacks se cruzam, é empate.
 
 ## Limitações
 
@@ -102,7 +98,7 @@ O resultado vale para as versões daquele mês. O site mostra a data no topo, nu
 - **Escritas mais rápidas que em produção.** O commit não espera o disco (`synchronous_commit=off`), e a limpeza automática fica desligada durante a medição.
 - **Os dados cabem na memória.** O cenário não mede leitura em disco.
 - **Pouca disputa entre transações no S5.** As contas são sorteadas entre 100 mil. A disputa pela mesma conta é o assunto do S3.
-- **Um tamanho de pool só.** As 20 conexões são iguais para todas, mas podem não ser o ideal de cada uma.
+- **Um tamanho de pool só.** 20 conexões podem não ser o ideal de cada stack.
 
 ### Medição
 - **O S1 não mostra o máximo de cada stack.** O k6 satura antes das APIs mais rápidas, então o cenário compara eficiência, não capacidade.
@@ -110,15 +106,14 @@ O resultado vale para as versões daquele mês. O site mostra a data no topo, nu
 - **O banco não é restaurado entre as taxas de uma mesma busca.** No S5, as últimas taxas encontram mais transações gravadas que as primeiras.
 - **A CPU por requisição pode estar subestimada.** Parte do trabalho de rede do kernel pode não ser atribuída ao container da API.
 - **O limite de 60% do k6 veio de testes no Windows** e ainda precisa ser confirmado no Linux.
-- **A partida não inclui criar o container.** O S7 conta a partir do início do processo. O tempo que o Docker leva para criar o container depende dele, não da stack.
 - **O S6 não passa de ~10 mil conversas.** Cada conversa prende um cliente do k6, e acima disso ele satura. Uma stack que chegue lá aparece com a capacidade marcada como limite do gerador, um valor mínimo.
 - **O LLM falso é previsível demais.** Um LLM real varia o ritmo e o tamanho das respostas. Aqui, toda conversa dura 1 s e tem o mesmo texto.
-- **A saturação depende de um timeout.** No S8, o k6 desiste depois de 5 s. Com outro limite, a vazão útil e o tempo de recuperação mudariam.
+- **A saturação depende do timeout de 5 s do k6.** Com outro limite, a vazão útil e a recuperação mudariam.
 
 ### Implementações
-- **Uma por stack.** Outro framework, driver ou ajuste pode mudar o resultado. Os ajustes de cada uma estão no README dela. Só o Node tem a troca de framework medida, e só a Java a troca de compilação, nos experimentos.
-- **Experiência desigual dos autores.** Ninguém domina todas as stacks no mesmo nível. A revisão cruzada reduz esse efeito, e PRs de especialistas entram na medição seguinte.
-- **Resultado com data.** Uma nova versão de runtime ou biblioteca pode mudar a ordem. Se uma versão mudar, todas as stacks do gráfico são medidas de novo.
+- **Uma por stack.** Outro framework, driver ou ajuste pode mudar o resultado. Os de cada uma estão no README dela.
+- **Experiência desigual dos autores.** Ninguém domina todas as stacks no mesmo nível. PRs de especialistas entram na medição seguinte.
+- **Resultado com data.** Uma nova versão de runtime ou biblioteca pode mudar a ordem.
 
 ### O que os resultados não dizem
 Desempenho é só um critério. Este projeto não mede produtividade, facilidade de contratação, maturidade do ecossistema nem custo de manutenção.

@@ -11,7 +11,8 @@ make api-testar STACK=node-hono
 |---|---|
 | `src/main.ts` | Início |
 | `src/api.ts` | Rotas e erros do contrato, com Hono |
-| `../node/src/` | Processos, banco, erros e validação, comuns às três versões |
+| `../node/src/` | Processos, banco e erros, comuns às três versões |
+| `../node-variacoes/validacao.ts` | Validação do corpo, comum ao Express e ao Hono |
 
 ## Escolhas
 

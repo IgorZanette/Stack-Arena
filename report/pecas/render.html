@@ -1,0 +1,155 @@
+<!doctype html>
+<meta charset="utf-8">
+<script>
+// Erro ao carregar os módulos também encerra a geração, em vez de esperar o tempo acabar.
+addEventListener('error', async (e) => { await fetch('/erro', { method: 'POST', body: `${e.message} (${e.filename}:${e.lineno})` }); fetch('/fim', { method: 'POST' }); }, true);
+</script>
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js" } }</script>
+<script type="module">
+// Fotografa as peças e devolve cada imagem para gerar.py, que serve esta página.
+import * as THREE from 'three';
+import { M } from './componentes.mjs';
+import { silhueta } from './icones.mjs';
+import { PECAS, montar } from './pecas.mjs';
+import { QUADROS, RITMO, cavaloAssinado, posar } from './assinatura.mjs';
+
+const pedido = new URLSearchParams(location.search), AMOSTRAS = Number(pedido.get('amostras')) || 320;
+const nomes = pedido.get('pecas') ? pedido.get('pecas').split(',').filter(Boolean) : ['heroi', ...Object.keys(PECAS)];
+const renderer = new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.25;
+document.body.append(renderer.domElement);
+
+const enviar = (caminho, corpo) => fetch(caminho, { method: 'POST', body: corpo });
+/** Sequência de Halton: espalha as amostras sem repetir nem agrupar. */
+const halton = (i, base) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); } return r; };
+
+// Caixas de luz em volta da peça: centro, tamanho, cor, força e a parte das amostras. Como
+// estão perto, a luz cai ao longo de cada faceta, em vez de deixá-la de um cinza só. O bordô
+// não está aqui: ele é material das peças, não luz.
+const ALVO = [0, 6.8, 0];
+const CAIXAS = [
+  { centro: [-9, 18, 12], tamanho: [5, 6], cor: 0xfff4e6, forca: 2.3, parte: 0.28 },
+  { centro: [12, 9, 9], tamanho: [4, 12], cor: 0xf0efee, forca: 0.95, parte: 0.14 },
+  { centro: [9, 13, -13], tamanho: [4, 12], cor: 0xe9ebf2, forca: 0.7, parte: 0.12 },
+  { centro: [-9, 11, -13], tamanho: [4, 12], cor: 0xe9ebf2, forca: 0.4, parte: 0.1 },
+  { centro: [0, -4, 14], tamanho: [14, 4], cor: 0xe6d3b8, forca: 0.25, parte: 0.06 },
+  { cupula: 26, cor: 0xf2ede4, forca: 0.95, parte: 0.3 },
+];
+
+/** Reflexos largos para os metais. É fraco, porque não respeita a sombra das placas. */
+function estudio() {
+  const cena = new THREE.Scene();
+  cena.background = new THREE.Color(0x1c1c20);
+  for (const [cor, forca, w, h, ...lugar] of [[0xefe7d8, 2, 7, 18, -9, 3, 5.5], [0xe6ebf7, 2.4, 3, 12, 9, 4, -4], [0xefe7d8, 1.2, 12, 6, 0, 10, 3], [0xefe7d8, 0.9, 5, 8, 6, 3, 9], [0xefe7d8, 0.5, 5, 8, -4, 1, 11], [0xf2dcb4, 0.9, 12, 4, 2, -5, 10]]) {
+    const painel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(forca), side: THREE.DoubleSide }));
+    painel.position.set(...lugar);
+    painel.lookAt(0, 0, 0);
+    cena.add(painel);
+  }
+  return new THREE.PMREMGenerator(renderer).fromScene(cena, 0.04).texture;
+}
+const ambiente = estudio();
+Object.values(M).forEach((m) => { m.envMap = ambiente; });
+
+const tela = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+const reta = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const passe = (fragmento, uniforms, extra) => new THREE.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 u; uniform sampler2D foto; uniform float peso; void main() { ${fragmento} }`, depthTest: false, depthWrite: false, ...extra });
+const somar = passe('gl_FragColor = texture2D(foto, u) * peso;', { foto: { value: null }, peso: { value: 1 / AMOSTRAS } }, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false });
+const revelar = passe('vec4 c = texture2D(foto, u); gl_FragColor = vec4(c.a > 0. ? c.rgb / c.a : vec3(0.), c.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\ngl_FragColor.rgb *= c.a;', { foto: { value: null }, peso: { value: 1 } }, { blending: THREE.NoBlending });
+
+/**
+ * Soma centenas de fotos, cada uma com uma luz e a câmera um pouco deslocada. `posar` recebe
+ * um instante de 0 a 1 e move a peça dentro da mesma foto: é o borrão do movimento. `abaixo`
+ * aumenta o quadro para baixo sem mexer na câmera.
+ */
+async function fotografar(nome, peca, largura, altura, topo, { posar, abaixo = 0 } = {}) {
+  renderer.setSize(largura, altura + abaixo, false);
+  const alvo = () => new THREE.WebGLRenderTarget(largura, altura + abaixo, { type: THREE.FloatType });
+  const [foto, soma] = [alvo(), alvo()], cena = new THREE.Scene();
+  peca.traverse((m) => { m.castShadow = m.receiveShadow = !!m.isMesh; });
+  const luz = new THREE.SpotLight(), alvoDaLuz = new THREE.Vector3(...ALVO), lugar = new THREE.Object3D();
+  luz.castShadow = true;
+  luz.shadow.mapSize.set(2048, 2048);
+  Object.assign(luz.shadow.camera, { near: 5, far: 60 });
+  luz.shadow.normalBias = 0.05;
+  luz.shadow.bias = -0.0008;
+  luz.target.position.copy(alvoDaLuz);
+  cena.add(peca, luz, luz.target);
+  const meio = topo / 2 - 0.25, distancia = (topo / 2 + 0.7) / Math.tan(THREE.MathUtils.degToRad(10));
+  const camera = new THREE.PerspectiveCamera(20, largura / altura, 1, 200);
+  camera.position.set(0, meio + distancia * 0.14, distancia * 0.99);
+  camera.lookAt(0, meio, 0);
+
+  renderer.setClearColor(0, 0);
+  renderer.setRenderTarget(soma);
+  renderer.clear();
+  let i = 0;
+  for (const { centro, tamanho, cupula, cor, forca, parte } of CAIXAS) {
+    const n = Math.round(AMOSTRAS * parte);
+    for (let k = 1; k <= n; k++, i++) {
+      const [u, v] = [halton(k, 2), halton(k, 3)];
+      if (cupula) lugar.position.setFromSphericalCoords(cupula, Math.acos(Math.sqrt(1 - u * 0.98)), v * Math.PI * 2).add(alvoDaLuz);
+      else {
+        lugar.position.set(...centro);
+        lugar.lookAt(alvoDaLuz);
+        lugar.translateX((u - 0.5) * tamanho[0]).translateY((v - 0.5) * tamanho[1]);
+      }
+      const longe = lugar.position.distanceTo(alvoDaLuz);
+      luz.position.copy(lugar.position);
+      luz.angle = Math.asin(8.6 / longe);
+      luz.color.set(cor);
+      // A força vale na altura do alvo: quem está mais perto da caixa recebe mais luz.
+      luz.intensity = (forca * longe ** 2 * AMOSTRAS) / n;
+      camera.setViewOffset(largura, altura, halton(i + 1, 5) - 0.5, halton(i + 1, 7) - 0.5, largura, altura + abaixo);
+      posar?.(halton(i + 1, 11));
+      renderer.autoClear = true;
+      renderer.setRenderTarget(foto);
+      renderer.render(cena, camera);
+      renderer.autoClear = false;
+      renderer.setRenderTarget(soma);
+      tela.material = somar;
+      somar.uniforms.foto.value = foto.texture;
+      renderer.render(tela, reta);
+    }
+  }
+  renderer.setRenderTarget(null);
+  renderer.autoClear = true;
+  tela.material = revelar;
+  revelar.uniforms.foto.value = soma.texture;
+  renderer.render(tela, reta);
+  await enviar(`/salvar/${nome}`, await new Promise((r) => renderer.domElement.toBlob(r, 'image/png')));
+  foto.dispose();
+  soma.dispose();
+  luz.dispose();
+}
+
+/** O cavalo parado, para alinhar com a foto da abertura; a assinatura; e cada quadro do movimento. */
+async function sequencia() {
+  const peca = await cavaloAssinado(), escala = 0.45;
+  const foto = (nome, e, quadro) => fotografar(nome, peca, 1700 * e, 1900 * e, 13.4, { abaixo: 200 * e, posar: (instante) => posar(peca, quadro(instante)) });
+  await foto('parado', 1, () => 0);
+  await foto('assinatura', 1, () => QUADROS);
+  for (let q = 0; q <= QUADROS; q++) await foto(`quadro-${q}`, escala, (instante) => q + instante - 0.5);
+  await enviar('/ritmo', JSON.stringify(RITMO));
+}
+
+try {
+  const pecas = Object.fromEntries(Object.entries(PECAS).map(([stack, { nome }]) => [stack, { nome, d: silhueta(renderer, montar(stack)) }]));
+  await enviar('/desenhos', JSON.stringify({ pecas }));
+  // Um pedido pode trazer o giro em graus, como `go@90`; sem ele, vale o ângulo do site.
+  for (const pedido of nomes) {
+    const [nome, graus] = pedido.split('@'), cavalo = nome === 'zig', giro = graus ? THREE.MathUtils.degToRad(graus) : cavalo ? 0.45 : 0.3;
+    if (nome === 'assinatura') { await sequencia(); continue; }
+    const peca = montar(nome === 'heroi' ? 'zig' : nome);
+    peca.rotation.y = nome === 'heroi' ? 0.5 : giro;
+    if (nome === 'heroi') await fotografar('heroi', peca, 1700, 1900, 13.4);
+    else await fotografar(pedido, peca, 1000, 1240, 15.2);
+  }
+} catch (erro) {
+  await enviar('/erro', String(erro.stack || erro));
+}
+await enviar('/fim');
+</script>

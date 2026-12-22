@@ -3,7 +3,8 @@
 !node/src/processos.ts
 !node/src/banco.ts
 !node/src/erros.ts
-!node/src/validacao.ts
+!node/src/conta.ts
+!node-variacoes
 !node-express/package.json
 !node-express/package-lock.json
 !node-express/tsconfig.json

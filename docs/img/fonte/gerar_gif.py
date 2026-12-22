@@ -1,6 +1,6 @@
 """Gera docs/img/arquitetura.gif a partir de arquitetura.html.
 
-Embute as fontes do site na página, abre num Chrome ou Edge sem janela, tira um print
+Embute as fontes e a logo do site na página, abre num Chrome ou Edge sem janela, tira um print
 de cada bloco de quadros, recorta e junta tudo num GIF com uma paleta só, para as cores
 não piscarem.
 
@@ -28,8 +28,8 @@ LARGURA, ALTURA, FPS, DURACAO = 1200, 720, 10, 15
 POR_PRINT = 6
 # As de COR, em arquitetura.html, e as das duas stacks que aparecem no ar.
 CORES_FIXAS = [
-    "#0c0b12", "#0f0e16", "#13121b", "#1a1924", "#ecebf2", "#a5a2b6", "#14102a", "#3ee6f0",
-    "#5b8cff", "#9db8ff", "#fbb315", "#b58cff", "#3fbf6f", "#e879b9", "#12a9b9", "#ea6a2a",
+    "#090a0c", "#0e0f12", "#15171b", "#1d2025", "#d8d5ce", "#a0a4aa", "#b99a65", "#d3707f",
+    "#d9a441", "#8fa3b8", "#a9b58a", "#b5806a", "#c2a878", "#cf6b7b",
 ]
 
 CANDIDATOS = [
@@ -79,22 +79,23 @@ def fotografar(programa, pagina, pasta, inicio):
 def main():
     # Importado aqui: o gerar_marca.py usa este arquivo só pelo navegador().
     sys.path.insert(0, str(AQUI.parents[2] / "report"))
-    from gerar import fontes
+    from gerar import LOGO, fontes, imagem
 
     programa = navegador()
     total = FPS * DURACAO
     with tempfile.TemporaryDirectory() as temporaria:
         pasta = Path(temporaria)
         pagina = pasta / "arquitetura.html"
-        pagina.write_text(FONTE.read_text(encoding="utf-8").replace("/*FONTES*/", fontes()), encoding="utf-8")
+        html = FONTE.read_text(encoding="utf-8").replace("/*FONTES*/", fontes()).replace("/*LOGO*/", imagem(LOGO / "logo-3x.webp"))
+        pagina.write_text(html, encoding="utf-8")
         with ThreadPoolExecutor(max_workers=4) as tarefas:
             blocos = list(tarefas.map(lambda i: fotografar(programa, pagina, pasta, i), range(0, total, POR_PRINT)))
         quadros = []
         for bloco in blocos:
-            imagem = Image.open(bloco).convert("RGB")
+            folha = Image.open(bloco).convert("RGB")
             for i in range(POR_PRINT):
                 if len(quadros) < total:
-                    quadros.append(imagem.crop((0, i * ALTURA, LARGURA, (i + 1) * ALTURA)))
+                    quadros.append(folha.crop((0, i * ALTURA, LARGURA, (i + 1) * ALTURA)))
 
     # Uma paleta para todos os quadros, tirada de uma amostra deles. O índice 255
     # fica livre para a transparência.
@@ -117,9 +118,9 @@ def main():
         diferenca = atual.copy()
         if i:
             diferenca[atual == indices[i - 1]] = 255
-        imagem = Image.fromarray(diferenca, mode="P")
-        imagem.putpalette(cores)
-        saida.append(imagem)
+        parte = Image.fromarray(diferenca, mode="P")
+        parte.putpalette(cores)
+        saida.append(parte)
     saida[0].save(
         SAIDA,
         save_all=True,

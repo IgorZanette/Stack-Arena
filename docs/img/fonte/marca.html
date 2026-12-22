@@ -1,168 +1,72 @@
 <!DOCTYPE html>
 <!--
-  A marca do Stack Arena e as imagens de divulgação. gerar_marca.py embute as fontes
-  no lugar de FONTES e fotografa cada peça:
+  As imagens de divulgação. gerar_marca.py embute as fontes e os desenhos do site no lugar
+  de FONTES e DESENHOS e fotografa cada uma:
 
-    ?peca=marca               a marca sozinha, fundo transparente
     ?peca=banner&lingua=pt    a faixa do topo do README
     ?peca=capa&lingua=pt      a imagem de compartilhamento (GitHub, LinkedIn)
-
-  As cores e o desenho da marca são os mesmos de report/modelo.html.
 -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Stack Arena · marca</title>
+<title>Stack Arena · divulgação</title>
 <style>
 /*FONTES*/
-:root {
-  --page: #0c0b12; --surface: #13121b; --borda: rgba(255, 255, 255, 0.08); --brand: #b58cff; --ciano: #3ee6f0;
-  --texto: #ecebf2; --texto-2: #a5a2b6; --texto-3: #767389; --selo-texto: #0c0b12;
-}
+:root { --obsidiana: #090a0c; --linha: #2b2e34; --bordo: #671f2b; --ouro: #b99a65; --osso: #d8d5ce; --aco: #a0a4aa; }
 * { box-sizing: border-box; margin: 0; }
-html, body { background: transparent; }
-body { font-family: 'IBM Plex Sans', system-ui, sans-serif; color: var(--texto); }
-.peca { position: relative; overflow: hidden; background: var(--page); }
-.peca::before {
-  /* Uma grade fina que some nas bordas e um único brilho atrás da marca, como no site. */
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background:
-    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px,
-    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px) 0 0 / 40px 40px;
-  -webkit-mask-image: radial-gradient(70% 90% at 22% 50%, #000 20%, transparent 80%);
-  mask-image: radial-gradient(70% 90% at 22% 50%, #000 20%, transparent 80%);
-}
-.peca::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(40% 70% at var(--brilho-x, 16%) 50%, rgba(154, 107, 255, 0.16), transparent 70%);
-}
-.peca > * { position: relative; z-index: 1; }
-/* A palavra da marca, em Unbounded com degradê no ARENA: a única peça fora do IBM Plex. */
-.palavra { font-family: 'Unbounded', sans-serif; font-weight: 800; letter-spacing: 0.01em; line-height: 0.95; white-space: nowrap; }
-.palavra b { font-weight: inherit; background: linear-gradient(92deg, var(--ciano), var(--brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.olho { font: 500 14px/1 'IBM Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-2); display: flex; align-items: center; gap: 12px; }
-.olho::before { content: ''; width: 24px; height: 2px; background: var(--brand); }
-.selos { display: flex; gap: 10px; }
-.selo {
-  min-width: 46px; height: 36px; padding: 0 8px; border-radius: 8px; display: grid; place-items: center;
-  font: 600 14px/1 'IBM Plex Mono', monospace; color: var(--selo-texto); background: var(--cor);
-}
-.aneis { position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.07); }
-.aneis.cheio { border-color: rgba(255, 255, 255, 0.04); }
-.marca-svg { filter: drop-shadow(0 0 32px rgba(139, 92, 246, 0.30)); }
-.ficha { display: flex; gap: 0; font: 500 14px/1 'IBM Plex Mono', monospace; color: var(--texto-2); border: 1px solid var(--borda); border-radius: 10px; background: var(--surface); width: max-content; }
-.ficha > span { padding: 12px 16px; border-left: 1px solid var(--borda); }
-.ficha > span:first-child { border-left: 0; }
-
-/* Faixa do README: 1280 × 400. */
-#banner { width: 1280px; height: 400px; display: flex; align-items: center; gap: 56px; padding: 0 80px 0 70px; }
-#banner .lado { position: relative; width: 300px; height: 300px; flex: none; display: grid; place-items: center; }
-#banner .palavra { font-size: 86px; margin: 18px 0 16px; }
-#banner .frase { font-size: 24px; color: var(--texto-2); margin-bottom: 26px; }
-#banner .frase strong { color: var(--texto); font-weight: 600; }
-
-/* Imagem de compartilhamento: 1280 × 640. */
-#capa { --brilho-x: 84%; width: 1280px; height: 640px; display: grid; grid-template-columns: 1fr 330px; gap: 20px; align-items: center; padding: 0 70px 0 80px; }
-#capa::before { -webkit-mask-image: radial-gradient(70% 90% at 80% 50%, #000 20%, transparent 80%); mask-image: radial-gradient(70% 90% at 80% 50%, #000 20%, transparent 80%); }
-#capa .palavra { font-size: 84px; margin: 22px 0 20px; }
-#capa .frase { font-size: 42px; line-height: 1.15; letter-spacing: -0.02em; color: var(--texto); font-weight: 600; margin-bottom: 30px; }
-#capa .frase em { font-style: normal; color: var(--texto-2); }
-#capa .lado { position: relative; width: 330px; height: 330px; display: grid; place-items: center; }
-#capa .selos { margin-bottom: 26px; }
-#capa .rodape { position: absolute; left: 80px; right: 80px; bottom: 34px; display: flex; justify-content: space-between; padding-top: 18px; border-top: 1px solid var(--borda); font: 500 14px/1 'IBM Plex Mono', monospace; color: var(--texto-3); }
-
-/* A marca sozinha: 512 × 512, fundo transparente. */
-#marca { width: 512px; height: 512px; display: grid; place-items: center; background: transparent; }
-#marca::before, #marca::after { display: none; }
+body { font-family: Inter, sans-serif; color: var(--osso); }
+.peca { position: relative; overflow: hidden; width: 1280px; background: radial-gradient(38% 80% at 76% 46%, rgba(103, 31, 43, .5), transparent) var(--obsidiana); }
+/* O tabuleiro em perspectiva, como na abertura do site. */
+.chao { position: absolute; left: 38%; bottom: -190px; width: 1100px; height: 420px; transform: perspective(700px) rotateX(64deg); background: repeating-conic-gradient(#1d2025 0 25%, #0e0f12 0 50%) 0 0 / 160px 160px; mask-image: radial-gradient(50% 50%, #000 20%, transparent); }
+.gambito { font: 500 20px/1 Cinzel; color: var(--ouro); }
+h1 { font: 600 104px/1 Cinzel; letter-spacing: -.01em; white-space: nowrap; }
+#banner { height: 400px; padding: 92px 0 0 64px; }
+#banner h1 { margin: 16px 0 22px; font-size: 73px; }
+#banner .lema { font-size: 24px; font-weight: 500; }
+#banner .regras { margin-top: 14px; font-size: 17px; color: var(--aco); }
+.fila { position: absolute; right: 36px; bottom: 30px; display: flex; align-items: end; }
+.fila img { height: calc(var(--altura) * 292px); margin-left: -44px; filter: brightness(1.25) drop-shadow(0 10px 12px #000); }
+#capa { height: 640px; padding: 104px 0 0 72px; }
+#capa h1 { margin: 20px 0 28px; font-size: 118px; line-height: .98; }
+#capa .lema { font-size: 27px; font-weight: 500; line-height: 1.35; }
+#capa .heroi { position: absolute; right: 84px; bottom: 22px; height: 592px; filter: brightness(1.15); }
+.nomes { display: flex; gap: 26px; margin-top: 46px; }
+.nomes div { display: grid; justify-items: center; gap: 8px; font-size: 15px; font-weight: 500; color: var(--aco); }
+.nomes svg { height: 46px; fill: var(--ouro); }
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <radialGradient id="marca-visor" cx="42%" cy="34%" r="78%">
-      <stop offset="0" stop-color="#2b1d6b"/>
-      <stop offset="0.6" stop-color="#160f3a"/>
-      <stop offset="1" stop-color="#0b0820"/>
-    </radialGradient>
-    <linearGradient id="marca-borda" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#d6bcff"/>
-      <stop offset="1" stop-color="#8b5cf6"/>
-    </linearGradient>
-    <clipPath id="marca-frente"><rect x="-20" y="70" width="170" height="70" transform="rotate(-16 64 70)"/></clipPath>
-    <symbol id="marca-simbolo" viewBox="0 0 128 128">
-      <circle cx="64" cy="64" r="58" fill="url(#marca-visor)" stroke="url(#marca-borda)" stroke-width="5"/>
-      <circle cx="64" cy="64" r="50.5" fill="none" stroke="#3ee6f0" stroke-opacity="0.35" stroke-width="1.3" stroke-dasharray="2 4"/>
-      <g fill="#fff"><circle cx="34" cy="36" r="1.3" opacity=".8"/><circle cx="58" cy="22" r="1" opacity=".6"/><circle cx="94" cy="44" r="1.2" opacity=".7"/><circle cx="30" cy="84" r="1" opacity=".5"/><circle cx="90" cy="98" r="1.3" opacity=".6"/></g>
-      <ellipse cx="64" cy="70" rx="54" ry="15" transform="rotate(-16 64 70)" fill="none" stroke="#3ee6f0" stroke-width="3" opacity="0.4"/>
-      <g>
-        <path d="M64 75 90 88 64 101 38 88Z" fill="#7c4dff"/><path d="M38 88 64 101V108L38 95Z" fill="#5a2fd6"/><path d="M64 101 90 88V95L64 108Z" fill="#4321a6"/>
-        <path d="M64 60 90 73 64 86 38 73Z" fill="#b58cff"/><path d="M38 73 64 86V93L38 80Z" fill="#8f62f0"/><path d="M64 86 90 73V80L64 93Z" fill="#6c43cf"/>
-        <path d="M64 45 90 58 64 71 38 58Z" fill="#7ff0f6"/><path d="M38 58 64 71V78L38 65Z" fill="#22c3d1"/><path d="M64 71 90 58V65L64 78Z" fill="#14919e"/>
-        <path d="M57 54.5 53.5 58 57 61.5M71 54.5 74.5 58 71 61.5" fill="none" stroke="#120b2e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </g>
-      <ellipse cx="64" cy="70" rx="54" ry="15" transform="rotate(-16 64 70)" fill="none" stroke="#3ee6f0" stroke-width="3" clip-path="url(#marca-frente)"/>
-      <circle cx="105.5" cy="73.5" r="4.5" fill="#3ee6f0"/>
-      <path d="M99 17 103 9M108 25 116 22" stroke="#3ee6f0" stroke-width="3.2" stroke-linecap="round"/>
-    </symbol>
-  </defs>
-</svg>
-
-<template id="t-marca">
-  <div class="peca" id="marca"><svg class="marca-svg" width="440" height="440"><use href="#marca-simbolo"/></svg></div>
-</template>
-
 <template id="t-banner">
   <div class="peca" id="banner">
-    <div class="lado">
-      <div class="aneis cheio" style="inset: -10px"></div>
-      <div class="aneis" style="inset: 26px"></div>
-      <svg class="marca-svg" width="230" height="230"><use href="#marca-simbolo"/></svg>
-    </div>
-    <div>
-      <div class="olho" data-pt="Benchmark aberto de backends" data-en="Open backend benchmark"></div>
-      <div class="palavra">STACK <b>ARENA</b></div>
-      <p class="frase" data-pt="<strong>Sete linguagens, uma API de banco.</strong> Quem aguenta mais?" data-en="<strong>Seven languages, one banking API.</strong> Who holds up best?"></p>
-      <div class="selos"></div>
-    </div>
+    <div class="chao"></div>
+    <div class="fila"></div>
+    <p class="gambito">The Performance Gambit</p>
+    <h1>Stack Arena</h1>
+    <p class="lema" data-pt="Sete stacks, uma API de banco." data-en="Seven stacks, one banking API."></p>
+    <p class="regras" data-pt="Mesma API. Mesmas regras. Desempenhos diferentes." data-en="Same API. Same rules. Different performance."></p>
   </div>
 </template>
-
 <template id="t-capa">
   <div class="peca" id="capa">
-    <div>
-      <div class="olho" data-pt="Benchmark aberto de backends" data-en="Open backend benchmark"></div>
-      <div class="palavra">STACK <b>ARENA</b></div>
-      <p class="frase" data-pt="Sete linguagens. Um banco.<br><em>Quem aguenta mais?</em>" data-en="Seven languages. One bank.<br><em>Who holds up best?</em>"></p>
-      <div class="selos"></div>
-      <div class="ficha">
-        <span>k6</span><span>PostgreSQL</span><span data-pt="2 vCPUs e 1 GB cada" data-en="2 vCPUs and 1 GB each"></span><span>p99 &lt; 100 ms</span>
-      </div>
-    </div>
-    <div class="lado">
-      <div class="aneis cheio" style="inset: 0"></div>
-      <div class="aneis" style="inset: 34px"></div>
-      <svg class="marca-svg" width="250" height="250"><use href="#marca-simbolo"/></svg>
-    </div>
-    <div class="rodape"><span>github.com/IgorZanette/Stack-Arena</span><span data-pt="mesmas regras · mesmos recursos · código aberto" data-en="same rules · same resources · open source"></span></div>
+    <div class="chao"></div>
+    <img class="heroi" alt="">
+    <p class="gambito">The Performance Gambit</p>
+    <h1>The Stack<br>Arena</h1>
+    <p class="lema" data-pt="Mesma API. Mesmas regras.<br>Desempenhos diferentes." data-en="Same API. Same rules.<br>Different performance."></p>
+    <div class="nomes"></div>
   </div>
 </template>
-
 <script>
-const pedido = new URLSearchParams(location.search);
-const peca = pedido.get('peca') || 'banner';
-const lingua = pedido.get('lingua') === 'en' ? 'en' : 'pt';
-document.documentElement.lang = lingua === 'en' ? 'en' : 'pt-BR';
+const { heroi, pecas } = /*DESENHOS*/null;
+const pedido = new URLSearchParams(location.search), lingua = pedido.get('lingua') || 'pt', peca = pedido.get('peca') || 'banner';
 document.body.append(document.getElementById(`t-${peca}`).content.cloneNode(true));
 for (const no of document.querySelectorAll('[data-pt]')) no.innerHTML = no.dataset[lingua];
-const STACKS = [['Go', '#12a9b9'], ['Rs', '#ea6a2a'], ['Zg', '#c99a0a'], ['Jv', '#e5405a'], ['Nd', '#3fa83a'], ['Bn', '#d95fb5'], ['Py', '#4f80f2']];
-for (const lugar of document.querySelectorAll('.selos')) {
-  for (const [curto, cor] of STACKS) {
-    const selo = document.createElement('span');
-    selo.className = 'selo';
-    selo.style.setProperty('--cor', cor);
-    selo.textContent = curto;
-    lugar.append(selo);
-  }
+if (peca === 'capa') {
+  const nomes = { go: 'Go', rust: 'Rust', zig: 'Zig', java: 'Java', node: 'Node.js', bun: 'Bun', python: 'Python' };
+  document.querySelector('.heroi').src = heroi;
+  document.querySelector('.nomes').innerHTML = Object.entries(nomes).map(([s, nome]) => `<div><svg viewBox="20 0 60 100"><path fill-rule="evenodd" d="${pecas[s].d}"/></svg>${nome}</div>`).join('');
+} else {
+  document.querySelector('.fila').innerHTML = ['bun', 'java', 'go', 'rust', 'node', 'zig', 'python'].map((s) => `<img alt="" src="${pecas[s].imagem}" style="--altura:${pecas[s].altura / pecas.go.altura}">`).join('');
 }
 </script>
 </body>

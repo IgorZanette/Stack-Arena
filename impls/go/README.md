@@ -22,7 +22,3 @@ make api-testar STACK=go
 - **Prepared statements** são automáticos no pgx, um conjunto por conexão.
 - **O bcrypt roda sem segurar conexão.** Ela volta ao pool antes da verificação da senha.
 - **Streaming com `ResponseController.Flush`** depois de cada pedaço lido do LLM. O cliente HTTP guarda as conexões ociosas sem limite prático; o padrão, de 2 por destino, fecharia as outras a cada resposta.
-
-## O que mudou em relação ao v1
-
-Saíram o Gin em modo debug, o GORM com log de SQL e o pool sem limite, provável causa dos 41% de erros.

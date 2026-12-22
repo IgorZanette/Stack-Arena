@@ -4,7 +4,8 @@ FROM node:26.15.0-slim AS build
 WORKDIR /app
 COPY node-express/package.json node-express/package-lock.json ./
 RUN npm ci --no-audit --no-fund
-COPY node/src/processos.ts node/src/banco.ts node/src/erros.ts node/src/validacao.ts node/src/
+COPY node/src/processos.ts node/src/banco.ts node/src/erros.ts node/src/conta.ts node/src/
+COPY node-variacoes node-variacoes
 COPY node-express/tsconfig.json node-express/
 COPY node-express/src node-express/src
 # O Node executa o TypeScript direto, ignorando os tipos. Quem os confere é o tsc.
@@ -17,6 +18,7 @@ ENV NODE_ENV=production UV_THREADPOOL_SIZE=2
 COPY --from=build /app/node_modules node_modules
 COPY node-express/package.json ./
 COPY --from=build /app/node node
+COPY --from=build /app/node-variacoes node-variacoes
 COPY --from=build /app/node-express/src node-express/src
 USER node
 EXPOSE 8080

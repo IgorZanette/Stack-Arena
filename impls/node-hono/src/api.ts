@@ -5,9 +5,10 @@ import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 import type { Banco } from '../../node/src/banco.ts';
+import { lerContaId } from '../../node/src/conta.ts';
 import { ErroDaApi } from '../../node/src/erros.ts';
 import type { Servir } from '../../node/src/processos.ts';
-import { lerContaId, lerLogin, lerNovaTransacao } from '../../node/src/validacao.ts';
+import { lerLogin, lerNovaTransacao } from '../../node-variacoes/validacao.ts';
 
 export const servir: Servir = async (banco, llmUrl, porta) => {
   const api = criarApi(banco, llmUrl);

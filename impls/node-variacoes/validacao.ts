@@ -1,18 +1,11 @@
-// Validação da entrada nas versões com Express e Hono, que não têm esquemas
-// próprios. A versão com Fastify usa os esquemas dele, em esquemas.ts.
-import type { NovaTransacao } from './banco.ts';
-import { ErroDaApi } from './erros.ts';
+// Validação dos corpos nas versões com Express e Hono, que não têm esquemas
+// próprios. A versão com Fastify usa os dela, em node/src/esquemas.ts.
+import type { NovaTransacao } from '../node/src/banco.ts';
+import { ErroDaApi } from '../node/src/erros.ts';
 
-const ID_MAXIMO = 2 ** 31 - 1;
 const VALOR_MAXIMO = 100_000_000;
 
 const invalida = () => new ErroDaApi(400, 'requisicao_invalida');
-
-export function lerContaId(texto: string | undefined): number {
-  const id = texto !== undefined && /^\d+$/.test(texto) ? Number(texto) : 0;
-  if (id < 1 || id > ID_MAXIMO) throw invalida();
-  return id;
-}
 
 export function lerNovaTransacao(corpo: unknown): NovaTransacao {
   const { tipo, valor, descricao } = objeto(corpo);

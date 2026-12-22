@@ -2,8 +2,8 @@
 //
 // Cada quadro é desenhado a partir do tempo t, em segundos, sem estado: o mesmo t
 // dá sempre o mesmo desenho. Assim dá para pausar, pular de passo e tirar prints.
-// As cores vêm das variáveis CSS do site (--stack-*, --anim-*, --accent...), nos
-// temas claro e escuro. Os números são inventados, e o próprio desenho avisa isso.
+// As cores vêm das variáveis de `.bancada`, em estilo.css. Os números são inventados, e o
+// próprio desenho avisa isso.
 
 const AnimacaoMedicao = (() => {
   // --- Roteiro -------------------------------------------------------------------
@@ -80,11 +80,10 @@ const AnimacaoMedicao = (() => {
     controle: 'var(--anim-controle)', ok: 'var(--anim-ok)', erro: 'var(--anim-erro)', aviso: 'var(--warning)',
     stack: (s) => `var(--stack-${s})`,
   };
-  // As do site: IBM Plex Sans nos títulos e textos, IBM Plex Mono nos números.
   const FONTE = {
-    marca: "'IBM Plex Sans', system-ui, sans-serif",
-    texto: "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
-    mono: "'IBM Plex Mono', ui-monospace, Consolas, monospace",
+    marca: 'Cinzel, serif',
+    texto: 'Inter, system-ui, sans-serif',
+    mono: "'JetBrains Mono', ui-monospace, monospace",
   };
 
   // --- Utilidades ------------------------------------------------------------------
@@ -638,7 +637,7 @@ const AnimacaoMedicao = (() => {
     const fim = decididos >= DEGRAUS.length;
     const rodape = fim
       ? ['Capacidade desta busca: 26.000 req/s.', 'Vale a mediana de 3 buscas; a linha fina dos gráficos mostra a faixa.']
-      : ['Verde passou, X reprovou. A faixa ciano é onde a capacidade pode estar:', 'a cada veredito ela encolhe, até a diferença cair abaixo de 5%.'];
+      : ['Verde passou, X reprovou. A faixa dourada é onde a capacidade pode estar:', 'a cada veredito ela encolhe, até a diferença cair abaixo de 5%.'];
     s += txt(x, 572, rodape[0], { tam: 12.5, peso: 600, cor: fim ? COR.ok : COR.texto });
     s += txt(x, 592, rodape[1], { tam: 12, cor: COR.fraco });
     s += txt(x, 630, 'Cada degrau: aquecimento + 15 s medindo.', { tam: 11, cor: COR.terceiro, fonte: 'mono' });

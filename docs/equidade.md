@@ -29,30 +29,21 @@ Condições iguais para todas as stacks. Se uma regra não puder ser cumprida, a
 - Respostas prontas por conta ou qualquer atalho que só funcione com o seed.
 - Juntar os comandos da transação num único SQL ou numa função do banco.
 
-## Versões da Entrega 1
+## Versões
 
-Estáveis em 13/12/2026. Cada implementação fixa as suas em lockfile e na tag da imagem. Se uma mudar, todas as stacks do gráfico são medidas de novo.
+Cada implementação fixa as suas em lockfile e na tag da imagem. Se uma mudar, todas são medidas de novo.
 
 | Stack | Runtime | Bibliotecas |
 |---|---|---|
 | Go | 1.27.5 | pgx 5.13.0 |
 | Rust | 1.100.1 | Axum 0.8.9, SQLx 0.9.1 |
+| Zig | 0.17.1 | http.zig e pg.zig, fixados por commit no `build.zig.zon` |
+| Java | Temurin 25.0.5 | Spring Boot 4.2.0, HikariCP 7.1.0, pgjdbc 42.7.15, bcrypt 0.10.2 (at.favre) |
 | Node | 26.15.0 LTS | Fastify 5.12.9, pg 8.23.1 |
 | Bun | 1.4.5 | Hono 5.0.2 |
-
-No experimento de frameworks, as variações do Node usam as mesmas versões do Node, do `pg` e do bcrypt, com Express 5.3.0 ou com Hono 5.0.2 e `@hono/node-server` 2.1.13.
-
-## Versões de Python, Java e Zig
-
-Estáveis em 15/12/2026. Valem para as entregas em que essas stacks são medidas, salvo atualização, que leva todas as stacks do gráfico a serem medidas de novo.
-
-| Stack | Runtime | Bibliotecas |
-|---|---|---|
 | Python | 3.15.3 | FastAPI 0.168.1, uvicorn 0.57.0, asyncpg 0.32.0, bcrypt 5.1.0 |
-| Java | Temurin 25.0.5 | Spring Boot 4.2.0, HikariCP 7.1.0, pgjdbc 42.7.15, bcrypt 0.10.2 (at.favre) |
-| Zig | 0.17.1 | http.zig e pg.zig, fixados por commit no `build.zig.zon` |
 
-No experimento da Java nativa, as mesmas bibliotecas são compiladas pelo GraalVM CE 25.0.5.1, com JDK 25.0.5, e o `native-maven-plugin` na versão que o Spring Boot fixa.
+Nos experimentos: Express 5.3.0; Hono 5.0.2 com `@hono/node-server` 2.1.13; e GraalVM CE 25.0.5.1 para a Java nativa. O resto é igual ao da stack de base.
 
 ## Cliente HTTP do S6
 
@@ -67,5 +58,3 @@ Cada stack usa o cliente mais comum no ecossistema dela. Os limites padrão que 
 | Python | aiohttp 3.14.5 | Conexões: de 100 para sem limite |
 | Java | `java.net.http.HttpClient`, com threads virtuais | Nenhum; já não limita |
 | Zig | `std.http.Client` | Conexões ociosas guardadas: de 32 para 65.535 |
-
-Na Zig, cada conversa ganha uma thread própria e termina fechando a conexão com o cliente. É o modelo do http.zig para streaming: as rotas rodam num pool de 32 threads, que conversas de 1 s esgotariam.

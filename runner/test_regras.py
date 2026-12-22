@@ -1,12 +1,13 @@
 import unittest
 
 from regras import (
+    LONGE,
     alternar,
     banco_saturado,
-    LONGE,
     buscar_capacidade,
     dentro_do_slo,
     extrair,
+    grupos_de_taxa,
     linha_do_tempo,
     lista_de_cpus,
     problemas_da_rodada,
@@ -119,6 +120,30 @@ class Rodada(unittest.TestCase):
         resumo = resumir([medida(goodput=g) for g in (100, 101, 500)])
         self.assertEqual(resumo["goodput"]["mediana"], 101)
         self.assertEqual(resumo["rodadas"], 3)
+
+
+    def test_p99_por_operacao_so_com_todas_as_rodadas(self):
+        com = [medida(latencia_por_operacao_ms={"extrato": {"p(99)": p}, "transacao": {}}) for p in (4, 6, 5)]
+        resumo = resumir(com)["p99_por_operacao_ms"]
+        self.assertEqual((resumo.keys(), resumo["extrato"]["mediana"]), ({"extrato"}, 5))
+        self.assertEqual(resumir([*com, medida()])["p99_por_operacao_ms"], {})
+
+
+class Grupos(unittest.TestCase):
+    CAPACIDADES = {"go": 1000, "node": 500, "python": 100}
+
+    def test_o_segundo_grupo_deixa_a_mais_lenta_de_fora(self):
+        grupos = grupos_de_taxa(self.CAPACIDADES, ["python", "go", "node"])
+        self.assertEqual(grupos["todas"], (70, ["python", "go", "node"]))
+        self.assertEqual(grupos["sem-a-mais-lenta"], (350, ["go", "node"]))
+
+    def test_sem_segundo_grupo_com_duas_stacks_ou_nos_experimentos(self):
+        self.assertEqual(grupos_de_taxa(self.CAPACIDADES, ["go", "node"]).keys(), {"todas"})
+        self.assertEqual(grupos_de_taxa(self.CAPACIDADES, list(self.CAPACIDADES), com_grupos=False).keys(), {"todas"})
+
+    def test_quem_nao_coube_no_slo_fica_fora(self):
+        self.assertEqual(grupos_de_taxa({"go": 1000, "node": 0}, ["go", "node"]), {"todas": (700, ["go"])})
+        self.assertEqual(grupos_de_taxa({"go": 0}, ["go"]), {})
 
 
 class Extracao(unittest.TestCase):

@@ -2,8 +2,8 @@
 
 from statistics import mean, median, stdev
 
-SLO_P99_MS = 100
-SLO_ERROS = 0.001
+from bancada import SLO_ERROS, SLO_P99_MS
+
 # Acima disto, o k6 já atrasa as próprias medidas, mesmo com CPU sobrando.
 CPU_MAXIMA_DO_GERADOR = 0.60
 CPU_MAXIMA_DO_BANCO = 0.80
@@ -132,6 +132,22 @@ def taxa_comum(capacidades):
     return int(min(capacidades) * FRACAO_DA_MENOR_CAPACIDADE)
 
 
+def grupos_de_taxa(capacidades, stacks, com_grupos=True):
+    """Grupo -> (taxa comum, stacks), só com as que couberam no SLO em alguma taxa.
+
+    A taxa de "todas" sai da mais lenta e pode deixar as outras quase ociosas. Por isso,
+    um segundo grupo compara todas menos a mais lenta deste cenário, na taxa delas.
+    """
+    aptas = [s for s in stacks if capacidades.get(s)]
+    if not aptas:
+        return {}
+    grupos = {"todas": aptas}
+    if com_grupos and len(aptas) > 2:
+        mais_lenta = min(aptas, key=lambda s: capacidades[s])
+        grupos["sem-a-mais-lenta"] = [s for s in aptas if s != mais_lenta]
+    return {grupo: (taxa_comum([capacidades[s] for s in membros]), membros) for grupo, membros in grupos.items()}
+
+
 def alternar(stacks, repeticao):
     """Muda quem começa a cada repetição, para a temperatura não favorecer ninguém."""
     inicio = repeticao % len(stacks)
@@ -231,6 +247,16 @@ def resumir_partidas(partidas):
     }
 
 
+def resumir_operacoes(rodadas):
+    """p99 de cada operação, como extrato e transação no S5, se todas as rodadas o tiverem."""
+    linhas = [r.get("latencia_por_operacao_ms", {}) for r in rodadas]
+    return {
+        operacao: estatisticas([linha[operacao]["p(99)"] for linha in linhas])
+        for operacao in linhas[0]
+        if all("p(99)" in linha.get(operacao, {}) for linha in linhas)
+    }
+
+
 def resumir(rodadas):
     """Mediana e dispersão entre as rodadas válidas."""
     return {
@@ -247,6 +273,7 @@ def resumir(rodadas):
         "p90_ms": estatisticas([r["latencia_ms"].get("p(90)", 0) for r in rodadas]),
         "p999_ms": estatisticas([r["latencia_ms"].get("p(99.9)", 0) for r in rodadas]),
         "maximo_ms": estatisticas([r["latencia_ms"].get("max", 0) for r in rodadas]),
+        "p99_por_operacao_ms": resumir_operacoes(rodadas),
         "linha_do_tempo": resumir_linha_do_tempo(rodadas),
         "perdidas": sum(r["perdidas"] for r in rodadas),
         "memoria_maxima_bytes": estatisticas(
@@ -254,6 +281,24 @@ def resumir(rodadas):
         ),
         # S6: até o primeiro token. Nos outros cenários, o k6 não o separa.
         "primeiro_byte_p99_ms": estatisticas([r.get("primeiro_byte_ms", {}).get("p(99)", 0) for r in rodadas]),
+    }
+
+
+def resumir_cenario(stack, cenario, tipo, buscas, por_grupo):
+    """O resumo.json dos cenários com rodadas em taxa comum.
+
+    `por_grupo` leva cada grupo à taxa dele e às rodadas da stack nessa taxa. Fica
+    vazio quando nem a menor taxa coube no SLO.
+    """
+    return {
+        "stack": stack,
+        "cenario": cenario,
+        "tipo": tipo,
+        "capacidade": estatisticas([b["capacidade"] or 0 for b in buscas]) if buscas else None,
+        "limitada_pelo_gerador": any(b["limitada_pelo_gerador"] for b in buscas),
+        "limitada_pelo_banco": any(b["limitada_pelo_banco"] for b in buscas),
+        "consistente": all(r["consistente"] is not False for _, rodadas in por_grupo.values() for r in rodadas),
+        "grupos": {grupo: {"taxa": taxa, **resumir(rodadas)} for grupo, (taxa, rodadas) in por_grupo.items() if rodadas},
     }
 
 

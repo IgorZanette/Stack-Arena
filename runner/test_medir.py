@@ -8,7 +8,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import medicao
 import medir
+from bancada import CENARIOS, CONFIG, EXPERIMENTOS, STACKS
+from tabelas import mostrar
 
 
 class AmbienteFalso:
@@ -102,18 +105,14 @@ class Fluxo(unittest.TestCase):
         self.ambiente = AmbienteFalso()
         for contexto in (
             mock.patch.object(medir, "ambiente", self.ambiente),
-            mock.patch.dict(medir.CONFIG, espera_ociosa=0),
+            mock.patch.object(medicao, "ambiente", self.ambiente),
+            mock.patch.dict(CONFIG, espera_ociosa=0),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             contexto.__enter__()
             self.addCleanup(contexto.__exit__, None, None, None)
 
     def medir(self, cenario="S5", stacks=("go", "node")):
-        # Sem a Entrega 1 inteira nos testes, um grupo próprio.
-        with mock.patch.object(medir, "GRUPOS", {"rapidas": ["go", "node"]}):
-            return self._medir(cenario, stacks)
-
-    def _medir(self, cenario, stacks):
         resumos, self.falhas = medir.medir_cenario(self.pasta, cenario, list(stacks))
         return {r["stack"]: r for r in resumos}
 
@@ -121,7 +120,7 @@ class Fluxo(unittest.TestCase):
         return sorted(p.name for p in (self.pasta / par).iterdir())
 
     def rodadas_feitas(self):
-        return [(s, taxa) for s, taxa, duracao in self.ambiente.cargas if duracao == medir.CONFIG["duracao"]]
+        return [(s, taxa) for s, taxa, duracao in self.ambiente.cargas if duracao == CONFIG["duracao"]]
 
     def test_capacidade_repetida_e_taxa_comum(self):
         resumos = self.medir()
@@ -133,31 +132,31 @@ class Fluxo(unittest.TestCase):
         taxas = {taxa for _, taxa in self.rodadas_feitas()}
         taxa = int(resumos["node"]["capacidade"]["mediana"] * 0.7)
         self.assertEqual(taxas, {taxa})
-        self.assertEqual(resumos["go"]["grupos"]["todas"]["rodadas"], medir.CONFIG["rodadas"])
-        self.assertEqual(resumos["go"]["grupos"]["rapidas"]["taxa"], taxa)
+        self.assertEqual(resumos["go"]["grupos"]["todas"]["rodadas"], CONFIG["rodadas"])
+        self.assertEqual(resumos["go"]["grupos"].keys(), {"todas"})
         self.assertEqual(self.arquivos(), [*(f"busca-{n}.json" for n in (1, 2, 3)), "resumo.json", f"rodadas-{taxa}"])
-        rodadas = [f"rodada-{n}.json" for n in range(1, medir.CONFIG["rodadas"] + 1)]
+        rodadas = [f"rodada-{n}.json" for n in range(1, CONFIG["rodadas"] + 1)]
         self.assertEqual(self.arquivos(f"go/S5/rodadas-{taxa}"), rodadas)
 
     def test_grupo_tem_taxa_propria_e_a_lenta_so_mede_a_de_todas(self):
         resumos = self.medir(stacks=("go", "node", "python"))
         todas = int(resumos["python"]["capacidade"]["mediana"] * 0.7)
         rapidas = int(resumos["node"]["capacidade"]["mediana"] * 0.7)
-        self.assertEqual(resumos["go"]["grupos"].keys(), {"todas", "rapidas"})
+        self.assertEqual(resumos["go"]["grupos"].keys(), {"todas", "sem-a-mais-lenta"})
         self.assertEqual(resumos["python"]["grupos"].keys(), {"todas"})
         grupos = resumos["go"]["grupos"]
-        self.assertEqual((grupos["todas"]["taxa"], grupos["rapidas"]["taxa"]), (todas, rapidas))
+        self.assertEqual((grupos["todas"]["taxa"], grupos["sem-a-mais-lenta"]["taxa"]), (todas, rapidas))
         feitas = self.rodadas_feitas()
-        self.assertEqual(len(feitas), medir.CONFIG["rodadas"] * 5)
+        self.assertEqual(len(feitas), CONFIG["rodadas"] * 5)
         self.assertEqual({s for s, t in feitas if t == rapidas}, {"go", "node"})
-        medir.mostrar(list(resumos.values()))
+        mostrar(list(resumos.values()))
 
     def test_so_o_primeiro_degrau_da_busca_aquece_longo(self):
         self.medir(stacks=["go"])
-        busca = self.ambiente.aquecimentos[: -medir.CONFIG["rodadas"]]
-        inicial, curto = medir.CONFIG["busca_aquecimento_inicial"], medir.CONFIG["busca_aquecimento"]
-        self.assertEqual(busca.count(inicial), medir.CONFIG["buscas"])
-        self.assertEqual(len(busca) - busca.count(curto), medir.CONFIG["buscas"])
+        busca = self.ambiente.aquecimentos[: -CONFIG["rodadas"]]
+        inicial, curto = CONFIG["busca_aquecimento_inicial"], CONFIG["busca_aquecimento"]
+        self.assertEqual(busca.count(inicial), CONFIG["buscas"])
+        self.assertEqual(len(busca) - busca.count(curto), CONFIG["buscas"])
 
     def test_stacks_se_alternam(self):
         self.medir()
@@ -167,15 +166,15 @@ class Fluxo(unittest.TestCase):
     def test_s1_usa_taxa_fixa_e_nao_busca(self):
         resumos = self.medir("S1")
         self.assertIsNone(resumos["go"]["capacidade"])
-        self.assertEqual({taxa for _, taxa, _ in self.ambiente.cargas}, {medir.CENARIOS["S1"]["taxa"]})
-        self.assertEqual(len(self.ambiente.cargas), 2 * medir.CONFIG["rodadas"])
+        self.assertEqual({taxa for _, taxa, _ in self.ambiente.cargas}, {CENARIOS["S1"]["taxa"]})
+        self.assertEqual(len(self.ambiente.cargas), 2 * CONFIG["rodadas"])
 
     def test_gerador_como_teto_marca_e_termina(self):
         self.ambiente.teto_do_gerador = 12_000
         resumos = self.medir()
         self.assertTrue(resumos["go"]["limitada_pelo_gerador"])
         self.assertLess(resumos["go"]["capacidade"]["mediana"], 12_000 * 0.61)
-        self.assertEqual((resumos["go"]["grupos"]["todas"]["rodadas"], self.falhas), (medir.CONFIG["rodadas"], []))
+        self.assertEqual((resumos["go"]["grupos"]["todas"]["rodadas"], self.falhas), (CONFIG["rodadas"], []))
 
     def test_banco_como_teto_marca(self):
         self.ambiente.cpu_do_banco = 3.5
@@ -184,7 +183,7 @@ class Fluxo(unittest.TestCase):
     def test_continua_de_onde_parou(self):
         self.medir()
         (self.pasta / "go/S5/resumo.json").unlink()
-        next((self.pasta / "go/S5").glob(f"rodadas-*/rodada-{medir.CONFIG["rodadas"]}.json")).unlink()
+        next((self.pasta / "go/S5").glob(f"rodadas-*/rodada-{CONFIG["rodadas"]}.json")).unlink()
         self.ambiente.cargas.clear()
         self.medir()
         self.assertEqual([s for s, _, _ in self.ambiente.cargas], ["go"])
@@ -205,8 +204,8 @@ class Fluxo(unittest.TestCase):
         self.ambiente.capacidades["node"] = 10
         resumos = self.medir()
         self.assertEqual((resumos["node"]["capacidade"]["mediana"], resumos["node"]["grupos"]), (0, {}))
-        self.assertEqual(resumos["go"]["grupos"]["todas"]["rodadas"], medir.CONFIG["rodadas"])
-        medir.mostrar(list(resumos.values()))
+        self.assertEqual(resumos["go"]["grupos"]["todas"]["rodadas"], CONFIG["rodadas"])
+        mostrar(list(resumos.values()))
 
     def test_gerador_saturado_na_rodada_descarta_e_registra(self):
         self.medir()
@@ -232,7 +231,7 @@ class Fluxo(unittest.TestCase):
         self.ambiente.capacidades.update(go=30, node=12)
         resumos = self.medir("S4")
         self.assertAlmostEqual(resumos["node"]["capacidade"]["mediana"], 12, delta=1)
-        self.assertEqual(medir.Medicao("go", "S4").p99_maximo, 500)
+        self.assertEqual(medicao.Medicao("go", "S4").p99_maximo, 500)
 
     def test_s3_confere_o_banco(self):
         self.ambiente.consistente = False
@@ -244,11 +243,11 @@ class Fluxo(unittest.TestCase):
         self.ambiente.cargas.clear()
         resumos = self.medir("S8")
         sobrecarga = {taxa for stack, taxa, _ in self.ambiente.cargas if stack == "go"}
-        self.assertEqual(sobrecarga, {int(20_000 * medir.CONFIG["sobrecarga"])})
+        self.assertEqual(sobrecarga, {int(20_000 * CONFIG["sobrecarga"])})
         self.assertEqual(resumos["go"]["tempo_de_recuperacao_s"]["mediana"], 0)
         self.assertEqual((resumos["go"]["sobreviveu"], resumos["node"]["sobreviveu"]), (3, 0))
         self.assertIsNone(resumos["node"]["tempo_de_recuperacao_s"])
-        medir.mostrar(list(resumos.values()))
+        mostrar(list(resumos.values()))
 
     def test_s8_sem_o_s5_nao_mede(self):
         with self.assertRaises(medir.Falha):
@@ -258,12 +257,12 @@ class Fluxo(unittest.TestCase):
         resumos = self.medir("S7")
         self.assertEqual(self.ambiente.cargas, [])
         self.assertEqual(resumos["go"]["tempo_ate_1a_resposta_ms"]["mediana"], 15)
-        self.assertEqual(resumos["node"]["partidas"], medir.CONFIG["partidas"])
+        self.assertEqual(resumos["node"]["partidas"], CONFIG["partidas"])
         self.assertEqual(self.arquivos("go/S7"), [*(f"partida-{n}.json" for n in (1, 2, 3)), "resumo.json"])
-        medir.mostrar(list(resumos.values()))
+        mostrar(list(resumos.values()))
 
     def test_tabela_final(self):
-        medir.mostrar([*self.medir().values(), *self.medir("S1").values()])
+        mostrar([*self.medir().values(), *self.medir("S1").values()])
 
     def test_experimento_mede_a_base_de_novo_numa_pasta_propria(self):
         self.ambiente.capacidades |= {"node-express": 6_000, "node-hono": 8_000}
@@ -277,11 +276,11 @@ class Fluxo(unittest.TestCase):
         taxa = json.loads((self.pasta / "experimentos/frameworks/taxa-S5.json").read_text(encoding="utf-8"))
         self.assertEqual(taxa["grupos"]["todas"]["stacks"], ["node", "node-express", "node-hono"])
         self.assertEqual(sorted(p.name for p in self.pasta.iterdir()), ["experimentos"])
-        medir.mostrar(resumos)
+        mostrar(resumos)
 
     def test_experimento_de_banco_remoto_atrasa_toda_api_nova(self):
         experimentos = {"remoto": {"atraso_do_banco_ms": 1, "cenarios": ["S5"]}}
-        with mock.patch.object(medir, "EXPERIMENTOS", experimentos), mock.patch.object(medir, "GRUPOS", {"rapidas": ["go", "node"]}):
+        with mock.patch.object(medir, "EXPERIMENTOS", experimentos):
             resumos, falhas = medir.medir_experimentos(self.pasta, ["remoto"], ["S2", "S5"], ["go", "node"])
         self.assertEqual(falhas, [])
         # As stacks da medição, só no S5, e cada API nova com o atraso aplicado.
@@ -305,16 +304,15 @@ class Fluxo(unittest.TestCase):
         self.assertGreater(metadata["fim"], metadata["inicio"])
 
     def test_variacoes_ficam_fora_da_medicao_principal(self):
-        with mock.patch.object(medir.ambiente, "stacks_disponiveis", lambda: ["go", "node", "node-express", "node-hono"], create=True):
-            for argumentos, stacks, experimentos in (
-                ([], ["go", "node"], list(medir.EXPERIMENTOS)),
-                (["--stacks", "go"], ["go"], []),
-                (["--experimentos"], ["go", "node"], []),
-                (["--cenarios", "S4"], ["go", "node"], []),
-            ):
-                with mock.patch("sys.argv", ["medir.py", *argumentos]):
-                    args = medir.ler_opcoes()
-                self.assertEqual((args.stacks, args.experimentos), (stacks, experimentos), argumentos)
+        for argumentos, stacks, experimentos in (
+            ([], list(STACKS), list(EXPERIMENTOS)),
+            (["--stacks", "go"], ["go"], []),
+            (["--experimentos"], list(STACKS), []),
+            (["--cenarios", "S4"], list(STACKS), []),
+        ):
+            with mock.patch("sys.argv", ["medir.py", *argumentos]):
+                args = medir.ler_opcoes()
+            self.assertEqual((args.stacks, args.experimentos), (stacks, experimentos), argumentos)
 
 
 if __name__ == "__main__":

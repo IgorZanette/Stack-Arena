@@ -1,4 +1,4 @@
-# Ambiente base. cpuset, limites de recursos e observabilidade entram na etapa 1.2.
+# Ambiente base. Núcleos, limites de recursos e observabilidade: compose.medicao.yaml.
 name: stack-arena
 
 # Comum a todas as APIs. Cada stack tem o próprio profile e roda sozinha; para

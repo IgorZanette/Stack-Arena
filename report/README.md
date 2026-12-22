@@ -1,66 +1,54 @@
 # Site
 
-Gera uma página estática com os gráficos de uma medição. É um arquivo só, `report/site/index.html`, com os dados, as fontes e a animação embutidos, sem dependências e pronto para o GitHub Pages.
+Gera uma página estática com os resultados de uma medição: `report/site/index.html`, com dados, fontes, imagens e scripts embutidos, sem dependências e pronta para o GitHub Pages. Só o movimento do cavalo, na abertura, vai num arquivo à parte, que a página pede quando alguém chega ao botão.
 
 | Comando | Para que serve |
 |---|---|
 | `make site PASTA=2027-01-10` | Gera o site a partir de `results/2027-01-10` |
 | `make site-simular` | Gera o site com resultados inventados, para desenvolver antes da medição |
 | `make site-ver` | Serve o site em http://localhost:8000 |
-| `make marca` | Gera a marca, o banner do README e a imagem de compartilhamento em `docs/img` |
+| `make pecas` | Refaz as fotos e os ícones das peças de xadrez |
+| `make pecas-conferir` | Monta as folhas para comparar as peças |
+| `make assinatura` | Refaz o movimento do cavalo que mostra a assinatura dos criadores |
+| `make logo` | Refaz a logo do topo e o ícone da aba |
+| `make marca` | Refaz o banner do README e a imagem de compartilhamento, em `docs/img` |
 
-Com dados simulados, o site avisa no topo e em cada gráfico. `report/site/` e `report/simulado/` não vão para o Git.
-
-`?tema=claro` ou `?tema=escuro` no endereço fixa o tema, por exemplo para tirar um print. `?animacao=41` para a animação no segundo 41, para conferir um quadro.
+`report/site/` e `report/simulado/` não vão para o Git.
 
 ## Arquivos
 
-| Arquivo | Conteúdo |
+| Caminho | Conteúdo |
 |---|---|
-| `gerar.py` | Lê os resumos e as buscas da pasta de resultados e preenche o modelo |
-| `modelo.html` | A página: estilos, marca, gráficos em SVG e interação, em JavaScript sem bibliotecas |
-| `animacao.js` | A animação "Uma volta pela bancada", embutida na página |
+| `gerar.py` | Lê a pasta de resultados e junta tudo num HTML |
 | `simular.py` | Resultados falsos, no mesmo formato do runner |
-| `fontes/` | IBM Plex Sans e IBM Plex Mono, e a Unbounded da palavra STACK ARENA, recortadas para o alfabeto latino, com as licenças OFL |
+| `pagina/` | A página: `index.html`, `estilo.css` e um script por seção, em JavaScript sem bibliotecas |
+| `pecas/` | As peças em 3D (three.js, só na geração) e as imagens que saem delas |
+| `logo/` | A logo original e os tamanhos usados no site |
+| `fontes/` | Cinzel, Inter e JetBrains Mono, recortadas para o alfabeto latino, com as licenças OFL |
+
+`gerar.py` junta os scripts na ordem de `SCRIPTS`. Eles dividem o mesmo escopo: nomes de funções e de classes não podem se repetir.
 
 ## A página
 
-Segue a ordem das dúvidas de quem chega: a pergunta no topo, com a data e as sete stacks em órbita da marca; logo abaixo, a ficha da medição; quatro destaques calculados dos dados; um cartão por stack (versão, bibliotecas, modelo de execução); o placar geral; a animação; e as seções 01 Capacidade, 02 Mesma carga, 03 Sobrecarga, 04 Partida, 05 Código e 06 Experimentos. Os textos dos destaques ("5,7× a capacidade de Python") saem dos dados, sem nada escrito à mão.
+| Seção | O que responde |
+|---|---|
+| Abertura | O que é, quando foi medido e a capacidade de cada stack no mix realista |
+| Arena e Confronto | Duas stacks frente a frente, num dos oito cenários |
+| Explorar | As sete stacks em qualquer cenário e medida, com a cauda da latência |
+| Limites | O que cada uma ainda entrega com 150% da própria capacidade (S8) |
+| Custo | Máquinas para 100 mil req/s, partida, memória, imagem e código |
+| Experimentos | Frameworks do Node, Java nativo e banco remoto, fora dos outros gráficos |
+| Final | A medida principal de cada cenário, para todas, e os dados brutos |
+| Método | A animação da bancada, a ficha da medição, as regras e as ressalvas |
 
-O tema escuro é o padrão; o claro fica no botão e é lembrado no navegador. As superfícies são neutras: o roxo da marca fica no que é interativo ou selecionado, e as cores das linguagens, nos dados. Texto e títulos em IBM Plex Sans; números e rótulos em IBM Plex Mono. Só a palavra STACK ARENA usa a Unbounded, com degradê no ARENA.
+O par e o cenário escolhidos ficam no endereço (`?a=rust&b=go&cenario=S5`), para compartilhar um confronto.
 
-## A data da medição
+## Regras dos gráficos
 
-Um benchmark envelhece: daqui a um ou dois anos, os runtimes e as bibliotecas terão versões novas. Por isso a data aparece em quatro lugares, todos lidos do `metadata.json` (`inicio` e `fim`, gravados pelo runner):
-
-- **No topo**, ao lado do título: "Medição de janeiro de 2027".
-- **Na ficha**, logo abaixo da abertura: o período ("8 a 11 de janeiro de 2027"), a idade, a máquina, o sistema, os limites de cada API, a carga, o critério, as repetições e o commit.
-- **Em cada gráfico**, no canto de baixo: "Stack Arena · medição de jan. de 2027", para um print não circular sem data.
-- **No rodapé**, com o commit e a CPU.
-
-Depois de 12 meses, a data do topo fica âmbar com a idade ("há 2 anos") e um aviso no início da página pede para rodar de novo antes de decidir. As datas aparecem no fuso de São Paulo. Com dados simulados, o topo diz "Prévia" e a ficha avisa que as datas também são inventadas.
-
-## A animação
-
-Uma volta de 115 s pela bancada, em sete passos: preparação, busca da capacidade, rodadas na mesma taxa, conferência dos saldos, sobrecarga (S8), partida (S7) e resultados. À esquerda, o caminho das requisições, a API na cor da stack, a fase (aquecendo ou medindo) com cronômetro e a CPU de cada parte, com os limites que invalidam uma medida. Embaixo, o terminal do runner. À direita, o gráfico de cada passo.
-
-- **Os números são inventados** e o desenho diz isso. Ela explica o método; os resultados estão nos gráficos.
-- **Cada quadro sai só do tempo**: `quadro(t)` devolve o SVG do segundo `t`. Por isso dá para pausar, pular de passo e tirar um print de qualquer momento.
-- **Toca só quando está na tela**, e começa parada para quem pede menos movimento no sistema.
-- **O texto de cada passo** também vai para leitores de tela.
-
-## Como os gráficos foram pensados
-
-- **Cada stack tem a cor da linguagem e sempre leva o nome ou o selo ao lado.** Sete cores não se distinguem só pela cor, principalmente para quem tem daltonismo; a cor ajuda a achar, o rótulo identifica.
-- **Barra é a mediana; a linha fina vai da menor à maior repetição.** Diferenças dentro dessa faixa não são vitória: quando a faixa de uma stack encosta na da primeira, aparece "≈ 1º". Com 3 repetições não há quartis, por isso não há boxplot.
-- **Gráficos lado a lado**, em duas ou três colunas, para comparar cenários e medidas sem rolar. Em telas estreitas, viram uma coluna.
-- **Máquinas para 100 mil req/s** é a carga dividida pela capacidade no S5, em unidades: o custo relativo sem precisar de preço de nuvem.
-- **Placar geral em mapa de calor:** quanto mais forte a cor, mais perto da melhor naquele teste; o contorno marca a melhor.
-- **A cauda** mostra p50, p99 e p99,9 de cada stack na mesma taxa, em escala log.
-- **A linha do tempo** mostra o p99 a cada 5 s desde a partida da API, com o aquecimento marcado: é onde aparecem o JIT e as pausas de GC.
-- **Nas linhas e curvas, uma stack em destaque e as outras em cinza.** Sete cores na mesma linha não se distinguem. Clicar numa stack no cartão, no placar ou nos botões do gráfico destaca ela nas linhas e curvas.
-- **Dispersões** (partida × memória, código × capacidade) marcam o canto bom e evitam rótulos sobrepostos.
-- **Tipo de execução** (compilada, JIT ou interpretada) aparece no cartão da stack, na dica e na tabela.
-- **Toda informação tem outro caminho além do gráfico**: a tabela de cada gráfico, e a dica por teclado (Tab nas barras, setas na curva).
-- **Tema claro com cores próprias**, mais escuras para contrastar com o fundo branco, e não uma inversão.
-- **Experimentos numa seção à parte**, no fim, um bloco por experimento, com o nome do que muda em cada versão (Fastify, Express, Hono; JVM, Nativo). Eles não entram nos outros gráficos, que comparam uma implementação por stack. O do banco remoto mede as próprias stacks, então segue o filtro de stacks e mostra, atrás de cada barra, a capacidade com o banco ao lado, numa barra clara.
+- **A peça é identidade, não colocação.** Go é o rei, Rust a rainha, Zig o cavalo, Java a torre, Node.js o bispo, Bun e Python os peões.
+- **A cor é do lado do confronto**: bordô e ouro para as duas escolhidas, cinza para as outras. O nome está sempre ao lado.
+- **A barra é a mediana; o traço claro vai da menor à maior repetição.** Se a faixa de uma stack encosta na da primeira, aparece "≈ 1º": é empate.
+- **As frases saem dos dados**, sem número escrito à mão. Sem dado, a seção ou a barra diz o que faltou.
+- **Simulação e medição oficial não se confundem.** Com dados inventados, o topo diz "Simulação" o tempo todo e a abertura diz que a medição está pendente.
+- **A medição tem data**, no topo e na ficha. Depois de 12 meses, um aviso pede para rodar de novo.
+- **A animação da bancada usa números inventados**, e o desenho diz isso. Cada quadro sai só do tempo (`quadro(t)`), por isso dá para pausar e pular de passo.

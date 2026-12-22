@@ -2,8 +2,7 @@ export type CodigoDeErro =
   | 'requisicao_invalida'
   | 'credenciais_invalidas'
   | 'conta_nao_encontrada'
-  | 'limite_excedido'
-  | 'erro_interno';
+  | 'limite_excedido';
 
 export type StatusDeErro = 400 | 401 | 404 | 422;
 

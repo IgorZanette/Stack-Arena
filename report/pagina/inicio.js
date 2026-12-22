@@ -1,0 +1,12 @@
+lerEndereco();
+montarAbertura();
+montarAssinatura();
+montarArena();
+montarConfronto();
+montarExplorar();
+montarLimites();
+montarCusto();
+montarExperimentos();
+montarFinal();
+montarMetodo();
+ouvintes.forEach((f) => f());

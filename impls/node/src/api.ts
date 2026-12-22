@@ -5,11 +5,10 @@ import bcrypt from 'bcrypt';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 
 import type { Banco, NovaTransacao } from './banco.ts';
+import { lerContaId } from './conta.ts';
 import { ErroDaApi } from './erros.ts';
 import * as esquemas from './esquemas.ts';
 import type { Servir } from './processos.ts';
-
-const ID_MAXIMO = 2 ** 31 - 1;
 
 export const servir: Servir = async (banco, llmUrl, porta) => {
   const api = criarApi(banco, llmUrl);
@@ -88,10 +87,4 @@ export function criarApi(banco: Banco, llmUrl: string): FastifyInstance {
   });
 
   return api;
-}
-
-function lerContaId(texto: string): number {
-  const id = /^\d+$/.test(texto) ? Number(texto) : 0;
-  if (id < 1 || id > ID_MAXIMO) throw new ErroDaApi(400, 'requisicao_invalida');
-  return id;
 }

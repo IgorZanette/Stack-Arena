@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
  * automática do Jackson, que aceitaria "1", true e 1.5 no lugar de 1.
  */
 final class Entrada {
-  static final int LIMITE_DO_CORPO = 64 * 1024;
+  private static final int LIMITE_DO_CORPO = 64 * 1024;
   private static final int ID_MAXIMO = Integer.MAX_VALUE;
 
   private Entrada() {}

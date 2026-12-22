@@ -126,8 +126,24 @@ site-simular: ## gera o site com resultados inventados, para desenvolver sem med
 arquitetura-gif: ## gera docs/img/arquitetura.gif a partir de docs/img/fonte (precisa de Chrome ou Edge)
 	$(PYTHON) docs/img/fonte/gerar_gif.py
 
+.PHONY: pecas
+pecas: ## gera as peças de xadrez em 3D e os ícones (Node e Edge ou Chrome)
+	@PYTHONUTF8=1 $(PYTHON) report/pecas/gerar.py
+
+.PHONY: logo
+logo: ## gera a logo do topo e o ícone da aba a partir de report/logo/cavalo.png
+	@PYTHONUTF8=1 $(PYTHON) report/logo/gerar.py
+
+.PHONY: assinatura
+assinatura: ## gera o movimento do cavalo que mostra a assinatura dos criadores (Node e Edge ou Chrome)
+	@PYTHONUTF8=1 $(PYTHON) report/pecas/gerar.py assinatura
+
+.PHONY: pecas-conferir
+pecas-conferir: ## monta em report/site/pecas as folhas para comparar as peças: ângulos, conjunto, silhuetas e tabuleiro
+	@PYTHONUTF8=1 $(PYTHON) report/pecas/conferir.py
+
 .PHONY: marca
-marca: ## gera a marca, o banner do README e a imagem de compartilhamento em docs/img (precisa de Chrome ou Edge)
+marca: ## gera o banner do README e a imagem de compartilhamento em docs/img (precisa de Chrome ou Edge)
 	$(PYTHON) docs/img/fonte/gerar_marca.py
 
 .PHONY: site-ver

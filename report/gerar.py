@@ -9,52 +9,29 @@ um arquivo só, com os dados embutidos. Os dados brutos continuam em results/.
 import argparse
 import base64
 import json
+import shutil
+import sys
 from pathlib import Path
 from statistics import median
 
 RAIZ = Path(__file__).resolve().parent.parent
-MODELO = Path(__file__).resolve().parent / "modelo.html"
-ANIMACAO = Path(__file__).resolve().parent / "animacao.js"
-FONTES = Path(__file__).resolve().parent / "fontes"
-# IBM Plex Sans (variável) e IBM Plex Mono, livres (OFL), embutidas para o site não
-# depender de serviço externo: família, arquivo e pesos.
-FAMILIAS = [
-    ("IBM Plex Sans", "ibm-plex-sans.woff2", "100 700"),
-    ("IBM Plex Mono", "ibm-plex-mono-400.woff2", "400"),
-    ("IBM Plex Mono", "ibm-plex-mono-500.woff2", "500"),
-    ("IBM Plex Mono", "ibm-plex-mono-600.woff2", "600"),
-    # Só a palavra STACK ARENA.
-    ("Unbounded", "unbounded-800.woff2", "800"),
-]
+sys.path.insert(0, str(RAIZ / "runner"))
 
-NOMES = {
-    "go": "Go",
-    "rust": "Rust",
-    "node": "Node.js",
-    "bun": "Bun",
-    "python": "Python",
-    "java": "Java",
-    "zig": "Zig",
-}
-# O que aparece no cartão de cada stack. As versões estão em docs/equidade.md.
-INFO = {
-    "go": {"versao": "Go 1.27", "bibliotecas": "net/http · pgx", "execucao": "compilada", "modelo": "1 processo, goroutines"},
-    "rust": {"versao": "Rust 1.100", "bibliotecas": "Axum · SQLx", "execucao": "compilada", "modelo": "1 processo, Tokio"},
-    "zig": {"versao": "Zig 0.17", "bibliotecas": "http.zig · pg.zig", "execucao": "compilada", "modelo": "1 processo, threads"},
-    "java": {"versao": "Java 25", "bibliotecas": "Spring Boot · HikariCP", "execucao": "JIT", "modelo": "threads virtuais"},
-    "node": {"versao": "Node.js 26", "bibliotecas": "Fastify · pg", "execucao": "JIT", "modelo": "2 processos"},
-    "bun": {"versao": "Bun 1.4", "bibliotecas": "Hono", "execucao": "JIT", "modelo": "2 processos"},
-    "python": {"versao": "Python 3.15", "bibliotecas": "FastAPI · asyncpg", "execucao": "interpretada", "modelo": "2 processos, asyncio"},
-}
-# Nos experimentos, cada versão leva o nome do que muda nela. O do banco remoto mede
-# as próprias stacks, com outro ambiente, e fica com os nomes delas.
-EXPERIMENTOS = {
-    "frameworks-node": {"node": "Fastify", "node-express": "Express", "node-hono": "Hono"},
-    "java-nativo": {"java": "JVM", "java-nativo": "Nativo"},
-    "banco-remoto": NOMES,
-}
-CAPACIDADE = ["S2", "S3", "S4", "S5", "S6"]
-TAXA_COMUM = ["S1", "S2", "S3", "S4", "S5", "S6"]
+from bancada import CENARIOS, EXPERIMENTOS, SLO_P99_MS, STACKS
+
+FONTES = Path(__file__).resolve().parent / "fontes"
+PAGINA = Path(__file__).resolve().parent / "pagina"
+PECAS = Path(__file__).resolve().parent / "pecas"
+LOGO = Path(__file__).resolve().parent / "logo"
+SCRIPTS = [
+    "base.js", "medidas.js", "graficos.js", "barras.js", "abertura.js", "assinatura.js", "arena.js", "confronto.js",
+    "explorar.js", "limites.js", "custo.js", "experimentos.js", "final.js", "animacao.js", "metodo.js", "inicio.js",
+]
+FAMILIAS = [
+    ("Cinzel", "cinzel.woff2", "400 700"),
+    ("Inter", "inter.woff2", "400 700"),
+    ("JetBrains Mono", "jetbrains-mono.woff2", "400 700"),
+]
 
 
 def carregar(caminho):
@@ -65,25 +42,28 @@ def carregar(caminho):
 
 
 def curva(pasta_do_cenario):
-    """Todas as taxas testadas nas buscas, com a mediana do p99 de cada taxa."""
-    por_taxa = {}
+    """As taxas testadas nas buscas e o p99. Cada repetição para em taxas um pouco
+    diferentes: as que ficam a menos de 8% viram um ponto só, com a mediana."""
+    testes = []
     for arquivo in sorted(pasta_do_cenario.glob("busca-*.json")):
         for degrau in (carregar(arquivo) or {}).get("degraus", []):
             p99 = degrau.get("latencia_ms", {}).get("p(99)")
             if p99 is not None:
-                por_taxa.setdefault(degrau["taxa"], []).append(p99)
-    return [[taxa, median(valores)] for taxa, valores in sorted(por_taxa.items())]
+                testes.append((degrau["taxa"], p99))
+    grupos = []
+    for teste in sorted(testes):
+        if grupos and teste[0] < grupos[-1][0][0] * 1.08:
+            grupos[-1].append(teste)
+        else:
+            grupos.append([teste])
+    return [[median(coluna) for coluna in zip(*grupo, strict=True)] for grupo in grupos]
 
 
 def montar(pasta):
     metadata = carregar(pasta / "metadata.json")
     if metadata is None:
         raise SystemExit(f"{pasta} não tem metadata.json: é uma pasta de resultados do runner?")
-    stacks = sorted(p.name for p in pasta.iterdir() if p.is_dir() and p.name in NOMES)
-    grupos = {"todas": stacks}
-    for grupo, membros in metadata.get("configuracao", {}).get("grupos", {}).items():
-        if set(membros) <= set(stacks):
-            grupos[grupo] = membros
+    stacks = [s for s in STACKS if (pasta / s).is_dir()]
 
     dados = {
         "meta": {
@@ -94,10 +74,13 @@ def montar(pasta):
             "maquina": metadata.get("maquina", {}),
         },
         "stacks": stacks,
-        "nomes": {s: NOMES[s] for s in stacks},
-        "info": {s: INFO[s] for s in stacks},
+        "nomes": {s: STACKS[s]["nome"] for s in stacks},
+        "info": {s: STACKS[s] for s in stacks},
+        "cenarios": {
+            c: {"nome": d["nome"], "unidade": d["unidade"], "slo_ms": d.get("p99_ms", SLO_P99_MS)}
+            for c, d in CENARIOS.items()
+        },
         "codigo": {s: m for s, m in metadata.get("tamanho_do_codigo", {}).items() if s in stacks},
-        "grupos": grupos,
         "capacidade": {},
         "taxa_comum": {},
         "curvas": {},
@@ -112,7 +95,9 @@ def montar(pasta):
                 dados[chave][stack] = resumo
 
     dados["experimentos"] = {}
-    for nome, nomes in EXPERIMENTOS.items():
+    for nome, definicao in EXPERIMENTOS.items():
+        # O do banco remoto mede as próprias stacks e fica com os nomes delas.
+        nomes = definicao.get("nomes") or {s: STACKS[s]["nome"] for s in STACKS}
         base = pasta / "experimentos" / nome
         membros = [s for s in nomes if (base / s).is_dir()]
         if not membros:
@@ -132,13 +117,14 @@ def montar(pasta):
 def ler_cenarios(pasta, stacks, dados):
     """Capacidade, taxa comum, curvas e, se `dados` tiver "rede", o RTT até o banco."""
     for stack in stacks:
-        for cenario in TAXA_COMUM:
+        for cenario in CENARIOS:
             resumo = carregar(pasta / stack / cenario / "resumo.json")
-            if not resumo:
+            # O S7 e o S8 têm um formato próprio e são lidos à parte.
+            if not resumo or resumo["tipo"] not in ("capacidade", "taxa_fixa"):
                 continue
             if resumo.get("rede") and "rede" in dados:
                 dados["rede"][stack] = resumo["rede"]
-            if cenario in CAPACIDADE and resumo.get("capacidade"):
+            if resumo.get("capacidade"):
                 dados["capacidade"].setdefault(cenario, {})[stack] = {
                     **resumo["capacidade"],
                     "gerador": resumo.get("limitada_pelo_gerador", False),
@@ -166,6 +152,34 @@ def fontes():
     return "\n".join(regras)
 
 
+def imagem(arquivo):
+    return f"data:image/{arquivo.suffix[1:]};base64," + base64.b64encode(arquivo.read_bytes()).decode()
+
+
+def desenhos():
+    """A logo, as silhuetas e as imagens das peças, embutidas em base64."""
+    dados = carregar(PECAS / "desenhos.json")
+    dados["logo"] = [imagem(LOGO / f"logo-{escala}x.webp") for escala in (1, 2, 3)]
+    dados["heroi"] = imagem(PECAS / "heroi.webp")
+    for stack, peca in dados["pecas"].items():
+        peca["imagem"] = imagem(PECAS / f"{stack}.webp")
+    return dados
+
+
+def pagina(embutidos):
+    """Junta HTML, CSS, JavaScript, fontes, imagens e dados num arquivo só."""
+    return (
+        (PAGINA / "index.html")
+        .read_text(encoding="utf-8")
+        .replace("/*FONTES*/", fontes())
+        .replace("/*ICONE*/", imagem(LOGO / "icone.png"))
+        .replace("/*ESTILO*/", (PAGINA / "estilo.css").read_text(encoding="utf-8"))
+        .replace("/*SCRIPTS*/", "\n".join((PAGINA / s).read_text(encoding="utf-8") for s in SCRIPTS))
+        .replace("/*DESENHOS*/null", json.dumps(desenhos(), ensure_ascii=False).replace("</", "<\\/"))
+        .replace("/*DADOS*/null", embutidos)
+    )
+
+
 def main():
     opcoes = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     opcoes.add_argument("pasta", help="pasta de resultados, como results/2027-01-10")
@@ -175,15 +189,11 @@ def main():
     dados = montar(Path(args.pasta))
     # Os nomes vêm dos arquivos; "</" fecharia o <script> antes da hora.
     embutidos = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
-    html = (
-        MODELO.read_text(encoding="utf-8")
-        .replace("/*FONTES*/", fontes())
-        .replace("/*ANIMACAO*/", ANIMACAO.read_text(encoding="utf-8"))
-        .replace("/*DADOS*/null", embutidos)
-    )
     saida = Path(args.saida)
     saida.mkdir(parents=True, exist_ok=True)
-    (saida / "index.html").write_text(html, encoding="utf-8")
+    (saida / "index.html").write_text(pagina(embutidos), encoding="utf-8")
+    # Os quadros da assinatura vão à parte: a página só os pede quando alguém chega ao botão.
+    shutil.copyfile(PECAS / "assinatura-quadros.js", saida / "assinatura-quadros.js")
     aviso = " (dados simulados)" if dados["meta"]["simulado"] else ""
     print(f"site em {saida / 'index.html'}{aviso}")
 

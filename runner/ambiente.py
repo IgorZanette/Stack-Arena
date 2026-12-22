@@ -6,9 +6,9 @@ import platform
 import subprocess
 import threading
 import time
-from datetime import datetime
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 
 from regras import lista_de_cpus, problemas_dos_nucleos
@@ -55,10 +55,6 @@ def banco_consistente():
 
 
 # --- API -------------------------------------------------------------------
-
-
-def stacks_disponiveis():
-    return sorted(p.parent.name for p in RAIZ.glob("impls/*/Dockerfile"))
 
 
 def conferir_isolamento(stack):

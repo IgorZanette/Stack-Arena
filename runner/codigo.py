@@ -31,10 +31,15 @@ FONTES = {
 }
 # Variações que usam o manifesto de outra stack.
 MANIFESTO = {"java-nativo": "java"}
-# A validação manual só é usada pelas variações do Node, que copiam estes arquivos.
-FORA = {"node": {"validacao.ts"}}
+# O código que as variações do Node importam de fora da própria pasta.
 COMPARTILHADOS = {
-    variacao: ["node/src/processos.ts", "node/src/banco.ts", "node/src/erros.ts", "node/src/validacao.ts"]
+    variacao: [
+        "node/src/processos.ts",
+        "node/src/banco.ts",
+        "node/src/erros.ts",
+        "node/src/conta.ts",
+        "node-variacoes/validacao.ts",
+    ]
     for variacao in ("node-express", "node-hono")
 }
 
@@ -111,7 +116,7 @@ def medir(stack):
     arquivos = [
         a
         for a in sorted((IMPLS / pasta).rglob(f"*{extensao}"))
-        if a.name not in FORA.get(stack, set()) and not a.name.endswith(f"_test{extensao}")
+        if not a.name.endswith(f"_test{extensao}")
     ]
     arquivos += [IMPLS / caminho for caminho in COMPARTILHADOS.get(stack, [])]
     linhas = sum(linhas_de_codigo(a.read_text(encoding="utf-8"), extensao) for a in arquivos)
