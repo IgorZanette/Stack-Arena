@@ -1,6 +1,6 @@
 # Plano de ação
 
-O que falta fazer. Os motivos das escolhas técnicas estão em [docs/decisoes.md](docs/decisoes.md).
+O que falta fazer. Os motivos das escolhas técnicas estão em [docs/decisoes.md](docs/decisoes.md). O que pode andar em paralelo, sem a máquina da medição, está em [TAREFAS-MARCO.md](TAREFAS-MARCO.md).
 
 ## Roteiro no Linux
 
