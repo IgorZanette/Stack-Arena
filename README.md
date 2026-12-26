@@ -60,14 +60,20 @@ Três experimentos completam a medição: Express × Fastify × Hono, Java na JV
 Precisa de Docker e `make`; no Windows, também do Git. O ensaio e o site usam Python 3.
 
 ```bash
-make                  # lista todos os comandos
-make api-subir        # sobe a API em http://localhost:8080 (para outra, STACK=rust)
-make api-testar       # contrato, concorrência e consistência
-make ensaio           # confere a bancada, com carga baixa
-make site-simular     # gera o site com números inventados
+make                    # lista todos os comandos
+make banco-restaurar    # cria o banco com os dados de teste; sem ele, a API não sobe
+make api-subir          # sobe a API em http://localhost:8080 (para outra, STACK=rust)
+make api-testar         # contrato, concorrência e consistência
+make ensaio STACKS=go   # confere a bancada com carga baixa, em ~3 min por stack
+make site-simular       # gera o site com números inventados
+make site-ver           # mostra o site gerado em http://localhost:8000
 ```
 
 Nenhum deles mede desempenho. A medição oficial, `make medir`, só roda em Linux nativo.
+
+- **O ensaio usa os núcleos da máquina da medição**, um i7-14700KF com 28 threads, listados em [infra/nucleos.env](infra/nucleos.env). Em outra máquina, ele para com "Requested CPUs are not available". Troque os números por CPUs que existam na sua, sem fazer commit.
+- **Sem `STACKS`, o ensaio passa por todas as stacks e experimentos**, e monta a imagem de cada uma.
+- **Na primeira vez, os downloads passam de 4 GB** só para o Go: o Postgres, o compilador do Go e, no ensaio, o Prometheus e o Grafana.
 
 ## Documentação
 

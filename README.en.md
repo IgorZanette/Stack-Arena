@@ -60,14 +60,20 @@ Three experiments complete the run: Express × Fastify × Hono, Java on the JVM 
 You need Docker and `make`; on Windows, Git too. The rehearsal and the site use Python 3.
 
 ```bash
-make                  # lists every command
-make api-subir        # starts the API at http://localhost:8080 (for another one, STACK=rust)
-make api-testar       # contract, concurrency and consistency
-make ensaio           # rehearses the bench under light load
-make site-simular     # builds the site with made-up numbers
+make                    # lists every command
+make banco-restaurar    # creates the database with the test data; the API won't start without it
+make api-subir          # starts the API at http://localhost:8080 (for another one, STACK=rust)
+make api-testar         # contract, concurrency and consistency
+make ensaio STACKS=go   # rehearses the bench under light load, in ~3 min per stack
+make site-simular       # builds the site with made-up numbers
+make site-ver           # serves the built site at http://localhost:8000
 ```
 
 None of these measure performance. The official measurement, `make medir`, only runs on native Linux.
+
+- **The rehearsal uses the cores of the measurement machine**, an i7-14700KF with 28 threads, listed in [infra/nucleos.env](infra/nucleos.env). On another machine it stops with "Requested CPUs are not available". Replace the numbers with CPUs that exist on yours, without committing.
+- **Without `STACKS`, the rehearsal goes through every stack and experiment**, building each image.
+- **The first run downloads over 4 GB** for Go alone: Postgres, the Go compiler and, for the rehearsal, Prometheus and Grafana.
 
 ## Documentation
 
