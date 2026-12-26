@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -16,6 +17,9 @@ const corpoMaximo = 64 << 10
 type api struct {
 	banco *banco
 	llm   *llm
+	// Uma vaga por CPU: no máximo tantos hashes ao mesmo tempo, como nas outras
+	// stacks. Sem limite, todos dividiriam os núcleos e ficariam lentos juntos.
+	bcrypt chan struct{}
 }
 
 func (a *api) rotas() http.Handler {
@@ -75,11 +79,31 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 		responderFalha(w, r, err)
 		return
 	}
-	if !encontrada || bcrypt.CompareHashAndPassword([]byte(c.senhaHash), []byte(*pedido.Senha)) != nil {
+	if !encontrada {
+		responderErro(w, http.StatusUnauthorized, "credenciais_invalidas")
+		return
+	}
+	confere, err := a.conferirSenha(r.Context(), c.senhaHash, *pedido.Senha)
+	if err != nil {
+		responderFalha(w, r, err)
+		return
+	}
+	if !confere {
 		responderErro(w, http.StatusUnauthorized, "credenciais_invalidas")
 		return
 	}
 	responder(w, http.StatusOK, c)
+}
+
+// conferirSenha espera uma vaga e só então calcula o hash.
+func (a *api) conferirSenha(ctx context.Context, hash, senha string) (bool, error) {
+	select {
+	case a.bcrypt <- struct{}{}:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	defer func() { <-a.bcrypt }()
+	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(senha)) == nil, nil
 }
 
 func lerContaID(r *http.Request) (int32, bool) {

@@ -25,9 +25,9 @@ export function criarApi(banco: Banco, llmUrl: string): Hono {
 
   api.post('/auth/login', async (c) => {
     const { email, senha } = await lerLogin(c.req.raw);
-    // A conexão já voltou ao pool quando o bcrypt começa, nas threads do Bun.
+    // A conexão já voltou ao pool quando o bcrypt começa.
     const credencial = await banco.credencial(email);
-    if (!credencial || !(await Bun.password.verify(senha, credencial.senha_hash, 'bcrypt'))) {
+    if (!credencial || !(await conferirSenha(senha, credencial.senha_hash))) {
       throw new ErroDaApi(401, 'credenciais_invalidas');
     }
     return c.json({ conta_id: credencial.id, nome: credencial.nome });
@@ -44,4 +44,15 @@ export function criarApi(banco: Banco, llmUrl: string): Hono {
   });
 
   return api;
+}
+
+// Um hash por vez em cada processo: com os 2 processos, é no máximo um por vCPU, como
+// nas outras stacks. Sem a fila, o Bun calcularia vários ao mesmo tempo nas threads
+// dele, e todos ficariam lentos juntos.
+let fila: Promise<unknown> = Promise.resolve();
+
+function conferirSenha(senha: string, hash: string): Promise<boolean> {
+  const conferencia = fila.then(() => Bun.password.verify(senha, hash, 'bcrypt'));
+  fila = conferencia.catch(() => {});
+  return conferencia;
 }

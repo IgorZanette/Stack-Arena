@@ -20,7 +20,7 @@ make api-testar STACK=node
 
 - **Dois processos, com 10 conexões cada.** O JavaScript de um processo usa um núcleo só, então são necessários dois para ocupar os 2 vCPUs. Se um cair, a API inteira encerra: seguir com metade da capacidade distorceria a medição em silêncio.
 - **Esquemas do Fastify** para validar a entrada e gerar o JSON. A conversão automática de tipos está desligada, porque aceitaria `"1"` no lugar de `1`.
-- **2 threads do libuv por processo**, uma por vCPU, para o bcrypt.
+- **1 thread do libuv por processo** para o bcrypt. Com os 2 processos, é no máximo um hash por vCPU ao mesmo tempo, como nas outras stacks. O padrão, de 4 por processo, faria 8 hashes dividirem os 2 núcleos.
 - **Conexões abertas na partida.** O `pg` só as abre sob demanda, o que cairia dentro da medição.
 - **Comandos com nome**, que o `pg` prepara uma vez por conexão.
 - **TypeScript sem etapa de build.** O Node executa os arquivos direto, e o `tsc` confere os tipos na construção da imagem.
