@@ -9,9 +9,10 @@ RUN npm run check && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:26.15.0-slim
 WORKDIR /app
-# Uma thread de bcrypt por vCPU em cada processo. O padrão é 4; com 2 processos para
-# 2 vCPUs, mais threads só disputariam CPU.
-ENV NODE_ENV=production UV_THREADPOOL_SIZE=2
+# Uma thread de bcrypt por processo: com 2 processos para os 2 vCPUs, é um hash por
+# vCPU, como nas outras stacks. O padrão é 4; mais threads só dividiriam a CPU, e
+# todos os hashes ficariam lentos juntos.
+ENV NODE_ENV=production UV_THREADPOOL_SIZE=1
 COPY --from=build /app/node_modules node_modules
 COPY package.json ./
 COPY src src

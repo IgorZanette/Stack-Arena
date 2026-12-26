@@ -21,4 +21,5 @@ make api-testar STACK=go
 - **Pool fixo.** `MinConns` é igual a `MaxConns`, então as 20 conexões abrem na partida, e não durante a medição.
 - **Prepared statements** são automáticos no pgx, um conjunto por conexão.
 - **O bcrypt roda sem segurar conexão.** Ela volta ao pool antes da verificação da senha.
+- **No máximo um hash por CPU ao mesmo tempo**, com um semáforo do tamanho do `GOMAXPROCS`. Sem ele, cada goroutine calcularia o seu, e centenas de hashes dividiriam os 2 núcleos: todos ficariam lentos juntos. As outras stacks seguem a mesma regra.
 - **Streaming com `ResponseController.Flush`** depois de cada pedaço lido do LLM. O cliente HTTP guarda as conexões ociosas sem limite prático; o padrão, de 2 por destino, fecharia as outras a cada resposta.

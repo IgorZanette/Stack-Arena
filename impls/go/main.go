@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"syscall"
 	"time"
@@ -36,9 +37,14 @@ func executar() error {
 	}
 	defer pool.Close()
 
+	aplicacao := &api{
+		banco:  &banco{pool: pool},
+		llm:    assistente,
+		bcrypt: make(chan struct{}, runtime.GOMAXPROCS(0)),
+	}
 	servidor := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
-		Handler:           (&api{banco: &banco{pool: pool}, llm: assistente}).rotas(),
+		Handler:           aplicacao.rotas(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
