@@ -26,6 +26,7 @@ Os arquivos ficam em `src/main/java/arena/`.
 - **Validação sobre a árvore do JSON.** A conversão automática do Jackson aceitaria `"1"`, `true` e `1.5` no lugar de `1`.
 - **HikariCP fixo em 20 conexões**, todas abertas na partida e sem prazo de validade. Por padrão, o Hikari completa o pool aos poucos e troca cada conexão a cada 30 minutos.
 - **Comandos preparados no servidor desde o primeiro uso.** O pgjdbc só os prepara a partir do quinto.
+- **3 idas ao banco por transação, e não 4.** Com `setAutoCommit(false)`, o pgjdbc manda o `BEGIN` junto com o `UPDATE`, sem esperar a resposta. Os drivers das outras stacks mandam o `BEGIN` sozinho. Fica como está, por ser o padrão do driver; o efeito está nas [regras de equidade](../../docs/equidade.md#diferenças-conhecidas).
 - **Tomcat sem limite de requisições por conexão.** O padrão fecharia a conexão a cada 100, e o k6 mediria reconexões.
 - **Heap em 60% da memória e coletor G1.** Abaixo de 2 GB, a JVM escolheria o Serial, de uma thread só.
 - **Aquecimento.** O JIT compila o código quente nos primeiros segundos de carga. O aquecimento de 60 s da medição cobre isso, como cobre o do Node e o do Bun.
