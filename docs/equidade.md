@@ -23,6 +23,14 @@ Condições iguais para todas as stacks. Se uma regra não puder ser cumprida, a
 - **Estrutura do código e bibliotecas**, desde que sejam de uso comum em produção.
 - **Ajustes de runtime**, desde que documentados com o motivo no README da implementação.
 
+## Diferenças conhecidas
+
+Ficam como estão porque vêm do comportamento padrão do driver, que é o que se usaria em produção. Igualar exigiria um ajuste que ninguém faz.
+
+| Diferença | Stacks | Efeito |
+|---|---|---|
+| Idas ao banco por transação | Java: 3. As outras: 4 | O pgjdbc manda o `BEGIN` junto com o primeiro comando; os outros drivers esperam a resposta dele antes de seguir. Com o banco na mesma máquina, uma ida custa dezenas de microssegundos. No experimento do banco remoto, a 1 ms, a transação do Java ocupa a conexão por cerca de 3 ms, e a das outras, por cerca de 4 ms. A trava da linha dura o mesmo em todas: do `UPDATE` ao `COMMIT` |
+
 ## O que não vale
 
 - Cache de respostas, do extrato ou do resultado do bcrypt.
