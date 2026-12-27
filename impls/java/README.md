@@ -32,3 +32,7 @@ Os arquivos ficam em `src/main/java/arena/`.
 - **Streaming com o `HttpClient` do JDK**, lendo o corpo do LLM e escrevendo na resposta com `flush` a cada pedaço. A thread virtual fica parada na leitura sem prender um núcleo.
 
 O compilador roda com `-Xlint:all -Werror`: qualquer aviso interrompe o build.
+
+## Diferença para o SQL de referência
+
+No `UPDATE` da transação, o valor aparece duas vezes e vira dois parâmetros, porque o JDBC numera cada `?` separadamente e não aceita repetir o `$2` da [especificação](../../spec/README.md). O comando executado é equivalente.
