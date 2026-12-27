@@ -10,4 +10,4 @@ montarExperimentos();
 montarFinal();
 montarMetodo();
 montarDestaque();
-ouvintes.forEach((f) => f());
+avisarTodos();

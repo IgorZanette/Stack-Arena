@@ -21,7 +21,8 @@ function montarAbertura() {
   const alternar = (aberto) => { menu.classList.toggle('aberto', aberto); abrir.setAttribute('aria-expanded', String(aberto)); };
   abrir.addEventListener('click', () => alternar(!menu.classList.contains('aberto')));
   menu.addEventListener('click', () => alternar(false));
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') alternar(false); });
+  // Fechado pelo Esc, o foco volta ao botão, e não para o começo da página.
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('aberto')) { alternar(false); abrir.focus(); } });
   // O menu acompanha a seção que está no meio da tela.
   const visiveis = new IntersectionObserver((es) => es.forEach((e) => $(`.menu [href="#${e.target.id}"]`)?.toggleAttribute('data-aqui', e.isIntersecting)), { rootMargin: '-45% 0px -54%' });
   $$('main > section').forEach((secao) => visiveis.observe(secao));

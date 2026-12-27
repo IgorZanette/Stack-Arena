@@ -45,7 +45,14 @@ function mudar(novo) {
   try {
     history.replaceState(null, '', `?${new URLSearchParams(estado)}${location.hash}`);
   } catch { /* aberto como arquivo local: segue sem mudar o endereço */ }
-  ouvintes.forEach((f) => f(antes));
+  avisarTodos(antes);
+}
+
+// Uma seção que falha não impede as outras de se atualizarem.
+function avisarTodos(antes) {
+  for (const f of ouvintes) {
+    try { f(antes); } catch (erro) { console.error(erro); }
+  }
 }
 
 function lerEndereco() {

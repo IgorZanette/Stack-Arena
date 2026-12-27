@@ -78,6 +78,9 @@ def montar(pasta):
     if metadata is None:
         raise SystemExit(f"{pasta} não tem metadata.json: é uma pasta de resultados do runner?")
     stacks = [s for s in STACKS if (pasta / s).is_dir()]
+    # O confronto põe duas stacks frente a frente: com uma só, a página não teria o lado B.
+    if len(stacks) < 2:
+        raise SystemExit(f"{pasta} tem {len(stacks)} stack(s); o site precisa de pelo menos duas")
 
     dados = {
         "meta": {
